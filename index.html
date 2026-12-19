@@ -1470,12 +1470,13 @@ async function restoreBackup() {
 let _driveToken = "", _driveTokenExp = 0, _tokenClient = null, _tokenResolve = null;
 function loadGIS() { return new Promise((res, rej) => { if (window.google?.accounts?.oauth2) return res(); const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = res; s.onerror = () => rej(new Error("Google লগইন লোড হয়নি")); document.head.appendChild(s); }); }
 async function driveToken(interactive) {
+  if (!_driveToken) { try { const c = JSON.parse(sessionStorage.getItem("snDriveToken") || "null"); if (c) { _driveToken = c.t; _driveTokenExp = c.e; } } catch (e) {} }
   if (_driveToken && Date.now() < _driveTokenExp - 60000) return _driveToken;
   if (!DB.driveClientId) throw new Error("আগে সেটিংসে Google Client ID বসান");
   if (location.protocol === "file:") throw new Error("Drive ব্যাকআপের জন্য অ্যাপটি https ঠিকানায় খুলতে হবে");
   await loadGIS();
-  if (!_tokenClient) { _tokenClient = google.accounts.oauth2.initTokenClient({ client_id: DB.driveClientId, scope: "https://www.googleapis.com/auth/drive.file", callback: r => { if (r.error) { _tokenResolve?.reject(new Error(r.error)); return; } _driveToken = r.access_token; _driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; _tokenResolve?.resolve(_driveToken); } }); }
-  return new Promise((resolve, reject) => { _tokenResolve = { resolve, reject }; _tokenClient.requestAccessToken({ prompt: interactive ? "consent" : "" }); });
+  if (!_tokenClient) { _tokenClient = google.accounts.oauth2.initTokenClient({ client_id: DB.driveClientId, scope: "https://www.googleapis.com/auth/drive.file", callback: r => { if (r.error) { _tokenResolve?.reject(new Error(r.error)); return; } _driveToken = r.access_token; _driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; DB.driveConnected = true; try{sessionStorage.setItem("snDriveToken",JSON.stringify({t:_driveToken,e:_driveTokenExp}))}catch(e){} _tokenResolve?.resolve(_driveToken); } }); }
+  return new Promise((resolve, reject) => { _tokenResolve = { resolve, reject }; _tokenClient.requestAccessToken({ prompt: interactive && !DB.driveConnected ? "consent" : "" }); });
 }
 async function driveConnect() { try { await driveToken(true); toast("Google Drive সংযোগ হয়েছে"); } catch (e) { toast("সংযোগ হয়নি: " + e.message); } }
 async function driveFindBackup(token) { const q = encodeURIComponent("name='shastha-niloy-backup.json' and trashed=false"); const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: { Authorization: "Bearer " + token } }); const data = await r.json(); return data.files?.[0]?.id || ""; }
