@@ -1171,8 +1171,7 @@ function standaloneCardsHTML(cards, tpl, layout, title) {
   .layout4 .hk-title{font-size:20px}.layout4 .hk-due-amount{font-size:26px}.layout4 .hk-invite{font-size:13px}
 }
 </style></head><body><div class="cardsGrid layout${layout}">${cards.map(c => cardHTML(c, tpl)).join("\n")}</div>
-<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script><script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
-</body></html>`;
+<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
 }
 function makeCards() {
   const ids = [...document.querySelectorAll(".cardSel:checked")].map(c => c.value);
@@ -1686,4 +1685,6 @@ save(); render(); if (unlocked) maybeOnboard();
 </script>
 
 
-</body></html>
+<script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+</body>
+</html>
