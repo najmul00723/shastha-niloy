@@ -175,10 +175,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
     /* Halkhata Card — user design sample */
     .halkhataCard,.halkhataCard *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .halkhataCard{--hk-p:#00374E;--hk-g:#B8860B;--hk-t:#0F766E;position:relative;background:linear-gradient(180deg,#FFFDF7,#fff 55%,#F8FAFC);border:3px solid var(--hk-p);border-radius:18px;padding:10px;box-shadow:0 12px 32px rgba(0,55,78,.12);overflow:hidden;page-break-inside:avoid;color:#0F172A;font-family:"Noto Sans Bengali","Tiro Bangla",sans-serif;text-align:center}
+    .halkhataCard{box-sizing:border-box;--hk-p:#00374E;--hk-g:#B8860B;--hk-t:#0F766E;position:relative;background:linear-gradient(180deg,#FFFDF7,#fff 55%,#F8FAFC);border:3px solid var(--hk-p);border-radius:18px;padding:10px;box-shadow:0 12px 32px rgba(0,55,78,.12);overflow:hidden;page-break-inside:avoid;color:#0F172A;font-family:"Noto Sans Bengali","Tiro Bangla",sans-serif;text-align:center}
     .halkhataCard.blue{--hk-p:#0B4F6C;--hk-g:#1D4ED8;--hk-t:#0369A1}
     .halkhataCard.green{--hk-p:#14532D;--hk-g:#15803D;--hk-t:#0F766E}
-    .halkhataCard.bw{--hk-p:#111;--hk-g:#333;--hk-t:#444;background:#fff}.halkhataCard.bw .hk-inner{background:#fff}.halkhataCard.bw .hk-bismillah{color:#111}.halkhataCard.bw .hk-badge{background:#fff;color:#111;border-color:#111}.halkhataCard.bw .hk-due{background:#fff;border-color:#111}.halkhataCard.bw .hk-due-label,.halkhataCard.bw .hk-due-amount{color:#111}.halkhataCard.bw .hk-meta{background:#fff;border-color:#999}.halkhataCard.bw .hk-sub{color:#eee}.hk-sign img{max-height:44px;max-width:150px;display:block;margin:0 auto 2px;object-fit:contain}.layout3 .hk-sign img,.layout6 .hk-sign img{max-height:26px}
+    .halkhataCard.bw{--hk-p:#111;--hk-g:#333;--hk-t:#444;background:#fff}.halkhataCard.bw .hk-inner{background:#fff}.halkhataCard.bw .hk-bismillah{color:#111}.halkhataCard.bw .hk-badge{background:#fff;color:#111;border-color:#111}.halkhataCard.bw .hk-due{background:#fff;border-color:#111}.halkhataCard.bw .hk-due-label,.halkhataCard.bw .hk-due-amount{color:#111}.halkhataCard.bw .hk-meta{background:#fff;border-color:#999}.halkhataCard.bw .hk-banner{background:#fff;color:#111;border:2px solid #111;border-radius:14px;box-shadow:inset 0 0 0 3px #fff}.halkhataCard.bw .hk-emblem{background:#fff;border-color:#111}.halkhataCard.bw .hk-emblem svg rect{stroke:#111}.halkhataCard.bw .hk-emblem svg path{stroke:#111}.halkhataCard.bw .hk-sub{color:#333}.hk-sign img{max-height:44px;max-width:150px;display:block;margin:0 auto 2px;object-fit:contain}.layout3 .hk-sign img,.layout6 .hk-sign img{max-height:26px}
     .hk-inner{box-sizing:border-box;position:relative;border:2px solid var(--hk-g);border-radius:12px;padding:16px 20px 14px;height:100%;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(circle at top right,rgba(254,243,199,.42),transparent 45%),radial-gradient(circle at bottom left,rgba(209,250,229,.38),transparent 45%),#fff}
     .hk-corner{position:absolute;width:24px;height:24px;color:var(--hk-g);pointer-events:none}
     .hk-tl{top:5px;left:5px}.hk-tr{top:5px;right:5px;transform:scaleX(-1)}.hk-bl{bottom:5px;left:5px;transform:scaleY(-1)}.hk-br{bottom:5px;right:5px;transform:scale(-1,-1)}
@@ -201,20 +201,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     .hk-footer{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding-top:8px;border-top:1.5px dashed #CBD5E1;text-align:left}
     .hk-closing{font-size:14px;color:#334155;line-height:1.4}
     .hk-brand{font-family:"Tiro Bangla",serif;font-size:17px;font-weight:700;color:var(--hk-p)}
-    .hk-sign{text-align:center;min-width:140px;border-top:1.5px solid #475569;padding-top:4px;font-size:12px;font-weight:600;color:#475569}
+    .hk-sign{text-align:center;min-width:140px;padding-top:4px;font-size:12px;font-weight:600;color:#475569}.hk-sign-label{display:block;border-top:1.5px solid #475569;padding-top:3px}
     .cardsGrid{display:grid;gap:16px}
     .cardsGrid.layout1,.cardsGrid.layout2,.cardsGrid.layout3{grid-template-columns:1fr}
     .cardsGrid.layout4,.cardsGrid.layout6{grid-template-columns:repeat(2,minmax(0,1fr))}
     @media print{
       header,nav,.noprint{display:none!important}
-      @page{size:A4;margin:8mm}
+      @page{size:A4;margin:5mm}
       body{background:#fff!important}
       main{padding:0!important;max-width:100%!important}
-      .cardsGrid{gap:4mm}
+      .cardsGrid{gap:3mm}
       .halkhataCard{box-shadow:none;margin:0}
-      .cardsGrid.layout1 .halkhataCard{height:281mm}
-      .cardsGrid.layout2 .halkhataCard,.cardsGrid.layout4 .halkhataCard{height:138.5mm}
-      .cardsGrid.layout3 .halkhataCard,.cardsGrid.layout6 .halkhataCard{height:91mm;padding:6px}
+      .cardsGrid.layout1 .halkhataCard{height:285mm}
+      .cardsGrid.layout2 .halkhataCard,.cardsGrid.layout4 .halkhataCard{height:141mm}
+      .cardsGrid.layout3 .halkhataCard,.cardsGrid.layout6 .halkhataCard{height:92mm;padding:6px}
       .layout3 .hk-inner,.layout6 .hk-inner{padding:8px 14px 14px;justify-content:flex-start}
       .layout3 .hk-bismillah,.layout6 .hk-bismillah{font-size:12px;margin-bottom:4px}
       .layout3 .hk-banner,.layout6 .hk-banner{padding:5px 10px;gap:8px}
@@ -234,8 +234,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       .layout3 .hk-footer,.layout6 .hk-footer{padding-top:3px;margin-top:auto}
       .layout3 .hk-closing{font-size:12px;line-height:1.4}.layout6 .hk-closing{font-size:10px;line-height:1.3}
       .layout3 .hk-brand{font-size:14px}.layout6 .hk-brand{font-size:11px}
-      .layout3 .hk-sign,.layout6 .hk-sign{min-width:100px;font-size:10px}
-      .layout4 .hk-title{font-size:20px}.layout4 .hk-due-amount{font-size:26px}.layout4 .hk-invite{font-size:13px}
+      .layout3 .hk-sign{min-width:130px;font-size:11px;padding-top:8px}.layout6 .hk-sign{min-width:100px;font-size:10px}.layout3 .hk-inner{padding:8px 16px 12px;min-height:0}.layout3 .hk-bismillah{font-size:14px;margin-bottom:6px}.layout3 .hk-banner{padding:6px 12px}.layout3 .hk-title{font-size:19px}.layout3 .hk-sub{font-size:12px}.layout3 .hk-badge{font-size:15px;padding:2px 16px}.layout3 .hk-name{font-size:17px}.layout3 .hk-guardian{font-size:12px}.layout3 .hk-invite{font-size:12px;line-height:1.4}.layout3 .hk-due{margin:5px auto 6px;padding:4px 12px}.layout3 .hk-due-amount{font-size:24px}.layout3 .hk-meta{padding:4px 10px;margin-bottom:5px}.layout3 .hk-footer{padding-top:6px}
+      .hk-footer{flex-shrink:0;min-height:14mm;margin-top:auto;padding-top:2mm;padding-bottom:1mm;gap:8mm;width:100%;box-sizing:border-box;position:relative;z-index:2}.hk-closing{flex:1;min-width:0;white-space:normal}.hk-sign{flex:0 0 42%;min-width:0;min-height:12mm;box-sizing:border-box;white-space:nowrap}.hk-inner{min-height:0}.layout3 .hk-inner{padding:6px 14px 10px}.layout3 .hk-bismillah{font-size:11px;margin-bottom:3px}.layout3 .hk-banner{padding:4px 10px}.layout3 .hk-title{font-size:17px}.layout3 .hk-sub{font-size:10px}.layout3 .hk-occasion{margin:4px 0 3px}.layout3 .hk-badge{font-size:12px;padding:1px 12px}.layout3 .hk-name{font-size:14px}.layout3 .hk-guardian{font-size:10px}.layout3 .hk-invite{font-size:11px;line-height:1.35;margin-top:3px}.layout3 .hk-due{margin:4px auto 4px;padding:3px 10px}.layout3 .hk-due-amount{font-size:21px}.layout3 .hk-due-label{font-size:10px}.layout3 .hk-meta{padding:3px 8px;margin-bottom:4px}.layout3 .hk-meta-value{font-size:11px}.layout3 .hk-meta-label{font-size:10px}.layout3 .hk-footer{min-height:11mm;padding-top:1.5mm}.layout3 .hk-sign{min-height:9mm;padding-top:5px;font-size:10px}.layout3 .hk-closing{font-size:11px;line-height:1.35}.layout3 .hk-brand{font-size:13px}.layout3 .hk-footer{align-items:flex-end}.layout3 .hk-sign{padding-top:16px}.layout3 .hk-sign{flex:0 0 34%;align-self:flex-end;padding-top:3px;margin-top:10px}.hk-sign{border-top:none!important}.hk-sign-label{display:block;border-top:1.5px solid #475569;padding-top:3px}.layout4 .hk-title{font-size:20px}.layout4 .hk-due-amount{font-size:26px}.layout4 .hk-invite{font-size:13px}
     }
   </style>
 </head>
@@ -1099,7 +1099,7 @@ function cardHTML(c, tpl) {
     <div class="hk-meta"><div><span class="hk-meta-label">হালখাতার তারিখ</span><span class="hk-meta-value">${fmtDate(c.date)}${c.session ? " · " + esc(c.session) : ""}</span></div>
     <div><span class="hk-meta-label">এলাকা / ঠিকানা</span><span class="hk-meta-value">${esc(c.address || c.village || "—")}</span></div></div>
     <div class="hk-footer"><div class="hk-closing">বিনীত শুভেচ্ছান্তে,<br><span class="hk-brand">${esc(DB.clinic.name)}</span></div>
-    <div class="hk-sign">${DB.clinic.signature ? `<img src="${DB.clinic.signature}" alt="স্বাক্ষর">` : ""}স্বাক্ষর / সীলমোহর</div></div>
+    <div class="hk-sign">${DB.clinic.signature ? `<img src="${DB.clinic.signature}" alt="স্বাক্ষর">` : ""}<span class="hk-sign-label">স্বাক্ষর / সীলমোহর</span></div></div>
   </div></div>`;
 }
 function standaloneCardsHTML(cards, tpl, layout, title) {
@@ -1108,10 +1108,10 @@ function standaloneCardsHTML(cards, tpl, layout, title) {
 <style>*{box-sizing:border-box}body{font-family:"Noto Sans Bengali","Tiro Bangla",sans-serif;margin:0}
     /* Halkhata Card — user design sample */
 .halkhataCard,.halkhataCard *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.halkhataCard{--hk-p:#00374E;--hk-g:#B8860B;--hk-t:#0F766E;position:relative;background:linear-gradient(180deg,#FFFDF7,#fff 55%,#F8FAFC);border:3px solid var(--hk-p);border-radius:18px;padding:10px;box-shadow:0 12px 32px rgba(0,55,78,.12);overflow:hidden;page-break-inside:avoid;color:#0F172A;font-family:"Noto Sans Bengali","Tiro Bangla",sans-serif;text-align:center}
+.halkhataCard{box-sizing:border-box;--hk-p:#00374E;--hk-g:#B8860B;--hk-t:#0F766E;position:relative;background:linear-gradient(180deg,#FFFDF7,#fff 55%,#F8FAFC);border:3px solid var(--hk-p);border-radius:18px;padding:10px;box-shadow:0 12px 32px rgba(0,55,78,.12);overflow:hidden;page-break-inside:avoid;color:#0F172A;font-family:"Noto Sans Bengali","Tiro Bangla",sans-serif;text-align:center}
 .halkhataCard.blue{--hk-p:#0B4F6C;--hk-g:#1D4ED8;--hk-t:#0369A1}
 .halkhataCard.green{--hk-p:#14532D;--hk-g:#15803D;--hk-t:#0F766E}
-    .halkhataCard.bw{--hk-p:#111;--hk-g:#333;--hk-t:#444;background:#fff}.halkhataCard.bw .hk-inner{background:#fff}.halkhataCard.bw .hk-bismillah{color:#111}.halkhataCard.bw .hk-badge{background:#fff;color:#111;border-color:#111}.halkhataCard.bw .hk-due{background:#fff;border-color:#111}.halkhataCard.bw .hk-due-label,.halkhataCard.bw .hk-due-amount{color:#111}.halkhataCard.bw .hk-meta{background:#fff;border-color:#999}.halkhataCard.bw .hk-sub{color:#eee}.hk-sign img{max-height:44px;max-width:150px;display:block;margin:0 auto 2px;object-fit:contain}.layout3 .hk-sign img,.layout6 .hk-sign img{max-height:26px}
+    .halkhataCard.bw{--hk-p:#111;--hk-g:#333;--hk-t:#444;background:#fff}.halkhataCard.bw .hk-inner{background:#fff}.halkhataCard.bw .hk-bismillah{color:#111}.halkhataCard.bw .hk-badge{background:#fff;color:#111;border-color:#111}.halkhataCard.bw .hk-due{background:#fff;border-color:#111}.halkhataCard.bw .hk-due-label,.halkhataCard.bw .hk-due-amount{color:#111}.halkhataCard.bw .hk-meta{background:#fff;border-color:#999}.halkhataCard.bw .hk-banner{background:#fff;color:#111;border:2px solid #111;border-radius:14px;box-shadow:inset 0 0 0 3px #fff}.halkhataCard.bw .hk-emblem{background:#fff;border-color:#111}.halkhataCard.bw .hk-emblem svg rect{stroke:#111}.halkhataCard.bw .hk-emblem svg path{stroke:#111}.halkhataCard.bw .hk-sub{color:#333}.hk-sign img{max-height:44px;max-width:150px;display:block;margin:0 auto 2px;object-fit:contain}.layout3 .hk-sign img,.layout6 .hk-sign img{max-height:26px}
 .hk-inner{box-sizing:border-box;position:relative;border:2px solid var(--hk-g);border-radius:12px;padding:16px 20px 14px;height:100%;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(circle at top right,rgba(254,243,199,.42),transparent 45%),radial-gradient(circle at bottom left,rgba(209,250,229,.38),transparent 45%),#fff}
 .hk-corner{position:absolute;width:24px;height:24px;color:var(--hk-g);pointer-events:none}
 .hk-tl{top:5px;left:5px}.hk-tr{top:5px;right:5px;transform:scaleX(-1)}.hk-bl{bottom:5px;left:5px;transform:scaleY(-1)}.hk-br{bottom:5px;right:5px;transform:scale(-1,-1)}
@@ -1134,20 +1134,20 @@ function standaloneCardsHTML(cards, tpl, layout, title) {
 .hk-footer{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;padding-top:8px;border-top:1.5px dashed #CBD5E1;text-align:left}
 .hk-closing{font-size:14px;color:#334155;line-height:1.4}
 .hk-brand{font-family:"Tiro Bangla",serif;font-size:17px;font-weight:700;color:var(--hk-p)}
-.hk-sign{text-align:center;min-width:140px;border-top:1.5px solid #475569;padding-top:4px;font-size:12px;font-weight:600;color:#475569}
+.hk-sign{text-align:center;min-width:140px;padding-top:4px;font-size:12px;font-weight:600;color:#475569}.hk-sign-label{display:block;border-top:1.5px solid #475569;padding-top:3px}
 .cardsGrid{display:grid;gap:16px}
 .cardsGrid.layout1,.cardsGrid.layout2,.cardsGrid.layout3{grid-template-columns:1fr}
 .cardsGrid.layout4,.cardsGrid.layout6{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media print{
   header,nav,.noprint{display:none!important}
-  @page{size:A4;margin:8mm}
+  @page{size:A4;margin:5mm}
   body{background:#fff!important}
   main{padding:0!important;max-width:100%!important}
-  .cardsGrid{gap:4mm}
+  .cardsGrid{gap:3mm}
   .halkhataCard{box-shadow:none;margin:0}
-  .cardsGrid.layout1 .halkhataCard{height:281mm}
-  .cardsGrid.layout2 .halkhataCard,.cardsGrid.layout4 .halkhataCard{height:138.5mm}
-  .cardsGrid.layout3 .halkhataCard,.cardsGrid.layout6 .halkhataCard{height:91mm;padding:6px}
+  .cardsGrid.layout1 .halkhataCard{height:285mm}
+  .cardsGrid.layout2 .halkhataCard,.cardsGrid.layout4 .halkhataCard{height:141mm}
+  .cardsGrid.layout3 .halkhataCard,.cardsGrid.layout6 .halkhataCard{height:92mm;padding:6px}
   .layout3 .hk-inner,.layout6 .hk-inner{padding:8px 14px 14px;justify-content:flex-start}
   .layout3 .hk-bismillah,.layout6 .hk-bismillah{font-size:12px;margin-bottom:4px}
   .layout3 .hk-banner,.layout6 .hk-banner{padding:5px 10px;gap:8px}
@@ -1167,8 +1167,8 @@ function standaloneCardsHTML(cards, tpl, layout, title) {
   .layout3 .hk-footer,.layout6 .hk-footer{padding-top:3px;margin-top:auto}
   .layout3 .hk-closing{font-size:12px;line-height:1.4}.layout6 .hk-closing{font-size:10px;line-height:1.3}
   .layout3 .hk-brand{font-size:14px}.layout6 .hk-brand{font-size:11px}
-  .layout3 .hk-sign,.layout6 .hk-sign{min-width:100px;font-size:10px}
-  .layout4 .hk-title{font-size:20px}.layout4 .hk-due-amount{font-size:26px}.layout4 .hk-invite{font-size:13px}
+  .layout3 .hk-sign{min-width:130px;font-size:11px;padding-top:8px}.layout6 .hk-sign{min-width:100px;font-size:10px}.layout3 .hk-inner{padding:8px 16px 12px;min-height:0}.layout3 .hk-bismillah{font-size:14px;margin-bottom:6px}.layout3 .hk-banner{padding:6px 12px}.layout3 .hk-title{font-size:19px}.layout3 .hk-sub{font-size:12px}.layout3 .hk-badge{font-size:15px;padding:2px 16px}.layout3 .hk-name{font-size:17px}.layout3 .hk-guardian{font-size:12px}.layout3 .hk-invite{font-size:12px;line-height:1.4}.layout3 .hk-due{margin:5px auto 6px;padding:4px 12px}.layout3 .hk-due-amount{font-size:24px}.layout3 .hk-meta{padding:4px 10px;margin-bottom:5px}.layout3 .hk-footer{padding-top:6px}
+  .hk-footer{flex-shrink:0;min-height:14mm;margin-top:auto;padding-top:2mm;padding-bottom:1mm;gap:8mm;width:100%;box-sizing:border-box;position:relative;z-index:2}.hk-closing{flex:1;min-width:0;white-space:normal}.hk-sign{flex:0 0 42%;min-width:0;min-height:12mm;box-sizing:border-box;white-space:nowrap}.hk-inner{min-height:0}.layout3 .hk-inner{padding:6px 14px 10px}.layout3 .hk-bismillah{font-size:11px;margin-bottom:3px}.layout3 .hk-banner{padding:4px 10px}.layout3 .hk-title{font-size:17px}.layout3 .hk-sub{font-size:10px}.layout3 .hk-occasion{margin:4px 0 3px}.layout3 .hk-badge{font-size:12px;padding:1px 12px}.layout3 .hk-name{font-size:14px}.layout3 .hk-guardian{font-size:10px}.layout3 .hk-invite{font-size:11px;line-height:1.35;margin-top:3px}.layout3 .hk-due{margin:4px auto 4px;padding:3px 10px}.layout3 .hk-due-amount{font-size:21px}.layout3 .hk-due-label{font-size:10px}.layout3 .hk-meta{padding:3px 8px;margin-bottom:4px}.layout3 .hk-meta-value{font-size:11px}.layout3 .hk-meta-label{font-size:10px}.layout3 .hk-footer{min-height:11mm;padding-top:1.5mm}.layout3 .hk-sign{min-height:9mm;padding-top:5px;font-size:10px}.layout3 .hk-closing{font-size:11px;line-height:1.35}.layout3 .hk-brand{font-size:13px}.layout3 .hk-footer{align-items:flex-end}.layout3 .hk-sign{padding-top:16px}.layout3 .hk-sign{flex:0 0 34%;align-self:flex-end;padding-top:3px;margin-top:10px}.hk-sign{border-top:none!important}.hk-sign-label{display:block;border-top:1.5px solid #475569;padding-top:3px}.layout4 .hk-title{font-size:20px}.layout4 .hk-due-amount{font-size:26px}.layout4 .hk-invite{font-size:13px}
 }
 </style></head><body><div class="cardsGrid layout${layout}">${cards.map(c => cardHTML(c, tpl)).join("\n")}</div>
 <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`;
