@@ -2144,12 +2144,12 @@ async function restoreBackup() {
 let _driveToken = "", _driveTokenExp = 0, _tokenClient = null, _tokenResolve = null;
 function loadGIS() { return new Promise((res, rej) => { if (window.google?.accounts?.oauth2) return res(); const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = res; s.onerror = () => rej(new Error("Google লগইন লোড হয়নি")); document.head.appendChild(s); }); }
 async function driveToken(interactive) {
-  if (!_driveToken) { try { const c = JSON.parse(sessionStorage.getItem("snDriveToken") || "null"); if (c) { _driveToken = c.t; _driveTokenExp = c.e; } } catch (e) {} }
+  if (!_driveToken) { try { const c = JSON.parse(localStorage.getItem("snDriveToken") || "null"); if (c) { _driveToken = c.t; _driveTokenExp = c.e; } } catch (e) {} }
   if (_driveToken && Date.now() < _driveTokenExp - 60000) return _driveToken;
   if (!DB.driveClientId) throw new Error("আগে সেটিংসে Google Client ID বসান");
-  if (location.protocol === "file:") throw new Error("Drive ব্যাকআপের জন্য অ্যাপটি https ঠিকানায় খুলতে হবে");
+  if (location.protocol !== "https:" && location.hostname !== "localhost") throw new Error("Drive ব্যাকআপের জন্য অ্যাপটি লাইভ লিংকে খুলতে হবে: https://najmul00723.github.io/shastha-niloy/ — সরাসরি HTML ফাইল খুললে Google অনুমতি দেবে না");
   await loadGIS();
-  if (!_tokenClient) { _tokenClient = google.accounts.oauth2.initTokenClient({ client_id: DB.driveClientId, scope: "https://www.googleapis.com/auth/drive.file", error_callback: e => { _tokenResolve?.reject(new Error(e?.type || "Google অনুমতি পাওয়া যায়নি")); }, callback: r => { if (r.error) { _tokenResolve?.reject(new Error(r.error)); return; } _driveToken = r.access_token; _driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; DB.driveConnected = true; try{sessionStorage.setItem("snDriveToken",JSON.stringify({t:_driveToken,e:_driveTokenExp}))}catch(e){} _tokenResolve?.resolve(_driveToken); } }); }
+  if (!_tokenClient) { _tokenClient = google.accounts.oauth2.initTokenClient({ client_id: DB.driveClientId, scope: "https://www.googleapis.com/auth/drive.file", error_callback: e => { _tokenResolve?.reject(new Error(e?.type || "Google অনুমতি পাওয়া যায়নি")); }, callback: r => { if (r.error) { _tokenResolve?.reject(new Error(r.error)); return; } _driveToken = r.access_token; _driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; DB.driveConnected = true; try{localStorage.setItem("snDriveToken",JSON.stringify({t:_driveToken,e:_driveTokenExp}))}catch(e){} _tokenResolve?.resolve(_driveToken); } }); }
   return new Promise((resolve, reject) => { _tokenResolve = { resolve, reject }; _tokenClient.requestAccessToken({ prompt: interactive && !DB.driveConnected ? "consent" : "" }); });
 }
 async function driveConnect() { try { await driveToken(true); toast("Google Drive সংযোগ হয়েছে"); } catch (e) { toast("সংযোগ হয়নি: " + e.message); } }
@@ -2161,17 +2161,42 @@ async function driveCreateBackupFile(token, name, content) {
   if (!r.ok) throw new Error("Drive-এ ফাইল তৈরি হয়নি (" + r.status + ")");
   const id = (await r.json()).id; if (!id) throw new Error("Drive ফাইলের আইডি দেয়নি"); return id;
 }
+async function driveFindOrCreateFolder(token, name, parentId) {
+  const q = encodeURIComponent(`name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false` + (parentId ? ` and '${parentId}' in parents` : ""));
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: { Authorization: "Bearer " + token } });
+  if (!r.ok) throw new Error("ফোল্ডার খোঁজা যায়নি (" + r.status + ")");
+  const found = (await r.json()).files?.[0]?.id;
+  if (found) return found;
+  const cr = await fetch("https://www.googleapis.com/drive/v3/files", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", parents: parentId ? [parentId] : undefined }) });
+  if (!cr.ok) throw new Error("ফোল্ডার তৈরি হয়নি (" + cr.status + ")");
+  return (await cr.json()).id;
+}
 async function driveDatedCopy(token, content) {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  await driveCreateBackupFile(token, "shastha-niloy-backup-" + stamp + ".json", content);
-  const q = encodeURIComponent("name contains 'shastha-niloy-backup-2' and trashed=false");
-  const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime)&orderBy=createdTime&pageSize=100`, { headers: { Authorization: "Bearer " + token } });
-  if (!r.ok) return;
-  const files = (await r.json()).files || [];
-  for (const f of files.slice(0, Math.max(0, files.length - 30))) {
-    await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+  const now = Date.now();
+  if (DB.lastDatedCopy && now - DB.lastDatedCopy < 2 * 60 * 60 * 1000) return;
+  const d = new Date();
+  const dateName = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const timeName = String(d.getHours()).padStart(2, "0") + "-" + String(d.getMinutes()).padStart(2, "0");
+  const rootId = await driveFindOrCreateFolder(token, "Shastha Niloy Backup", "");
+  const dayId = await driveFindOrCreateFolder(token, dateName, rootId);
+  const boundary = "sn" + now;
+  const body = `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({ name: "backup-" + timeName + ".json", mimeType: "application/json", parents: [dayId] })}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
+  const r = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": `multipart/related; boundary=${boundary}` }, body });
+  if (!r.ok) throw new Error("তারিখের কপি তৈরি হয়নি (" + r.status + ")");
+  DB.lastDatedCopy = now;
+  // prune date folders older than 30 days
+  const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and '${rootId}' in parents and trashed=false`);
+  const lr = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=100`, { headers: { Authorization: "Bearer " + token } });
+  if (lr.ok) {
+    const cutoff = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    for (const f of ((await lr.json()).files || [])) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(f.name) && f.name < cutoff) {
+        await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
+      }
+    }
   }
 }
+
 async function driveBackup(manual) {
   if (!navigator.onLine) { if (manual) toast("অফলাইনে আছেন"); return; }
   _backupBusy = true; net();
