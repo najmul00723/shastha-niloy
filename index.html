@@ -2224,19 +2224,36 @@ async function driveBackup(manual) {
   } finally { _savingBackup = false; _backupBusy = false; net(); }
 }
 async function driveRestore() {
-  if (!confirm("Drive-এর ব্যাকআপ দিয়ে বর্তমান ডাটা বদলে যাবে। নিশ্চিত?")) return;
   try {
     const token = await driveToken(true);
-    const fileId = DB.driveFileId || await driveFindBackup(token);
-    if (!fileId) return toast("Drive-এ কোনো ব্যাকআপ পাওয়া যায়নি");
+    const mainId = DB.driveFileId || await driveFindBackup(token);
+    const q = encodeURIComponent("name contains 'backup-' and trashed=false");
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,createdTime,modifiedTime)&orderBy=modifiedTime desc&pageSize=50`, { headers: { Authorization: "Bearer " + token } });
+    const dated = r.ok ? ((await r.json()).files || []).filter(f => /^backup-\d{2}-\d{2}\.json$/.test(f.name)) : [];
+    const items = [];
+    if (mainId) items.push({ id: mainId, label: "সর্বশেষ ব্যাকআপ (মূল ফাইল)" });
+    dated.forEach(f => items.push({ id: f.id, label: "তারিখের কপি · " + new Date(f.modifiedTime || f.createdTime).toLocaleString("bn-BD") }));
+    if (!items.length) return toast("Drive-এ কোনো ব্যাকআপ পাওয়া যায়নি");
+    openModal(`<h2 class="font-headline text-headline-md text-light-primary mb-2">কোন ব্যাকআপ থেকে Restore করবেন?</h2>
+    <p class="text-body-md text-light-on-surface-variant mb-3">মুছে ফেলা রোগী/সেশন ফিরে পেতে মুছার আগের সময়ের তারিখের কপি বেছে নিন। সর্বশেষ ব্যাকআপে মুছার পরের অবস্থাই থাকবে।</p>
+    <div class="flex flex-col gap-2 max-h-80 overflow-y-auto">
+    ${items.map((it, i) => `<button type="button" class="text-left px-gutter-md py-gutter-sm rounded-md border border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-lg" onclick="driveRestoreFrom('${it.id}')">${i === 0 ? "⭐ " : ""}${esc(it.label)}</button>`).join("")}
+    </div>
+    <button type="button" class="mt-3 w-full py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="closeModal()">বাতিল</button>`);
+  } catch (e) { toast("Restore হয়নি: " + e.message); }
+}
+async function driveRestoreFrom(fileId) {
+  if (!confirm("এই ব্যাকআপ দিয়ে বর্তমান ডাটা বদলে যাবে। নিশ্চিত?")) return;
+  try {
+    const token = await driveToken(true);
     const r = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, { headers: { Authorization: "Bearer " + token } });
     if (!r.ok) throw new Error("Drive ব্যাকআপ পড়া যায়নি (" + r.status + ") — বর্তমান ডাটা অপরিবর্তিত আছে");
     const data = await r.json();
     if (!data || !Array.isArray(data.patients) || !data.clinic || typeof data.clinic !== "object") throw new Error("ব্যাকআপ ফাইলটি সঠিক নয় — বর্তমান ডাটা অপরিবর্তিত আছে");
     try { localStorage.setItem("snPreRestoreBackup", JSON.stringify(DB)); } catch (e) {}
-    const keepClientId = DB.driveClientId, keepAuto = DB.driveAutoBackup;
-    DB = data; DB.driveFileId = fileId; DB.driveClientId = keepClientId || DB.driveClientId || ""; DB.driveAutoBackup = keepAuto;
-    save(); unlocked = !(DB.pin || DB.pinHash); toast("Restore সম্পন্ন"); go("dashboard");
+    const keepClientId = DB.driveClientId, keepAuto = DB.driveAutoBackup, keepFileId = DB.driveFileId;
+    DB = data; DB.driveFileId = keepFileId || fileId; DB.driveClientId = keepClientId || DB.driveClientId || ""; DB.driveAutoBackup = keepAuto;
+    save(); unlocked = !(DB.pin || DB.pinHash); closeModal(); toast("Restore সম্পন্ন"); go("dashboard");
   } catch (e) { toast("Restore হয়নি: " + e.message); }
 }
 
