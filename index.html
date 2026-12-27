@@ -2173,7 +2173,7 @@ async function driveFindOrCreateFolder(token, name, parentId) {
 }
 async function driveDatedCopy(token, content) {
   const now = Date.now();
-  if (DB.lastDatedCopy && now - DB.lastDatedCopy < 2 * 60 * 60 * 1000) return;
+  const lastCopy = Math.max(DB.lastDatedCopy || 0, +(localStorage.getItem("snLastDatedCopy") || 0)); if (lastCopy && now - lastCopy < 2 * 60 * 60 * 1000) return;
   const d = new Date();
   const dateName = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const timeName = String(d.getHours()).padStart(2, "0") + "-" + String(d.getMinutes()).padStart(2, "0");
@@ -2183,7 +2183,7 @@ async function driveDatedCopy(token, content) {
   const body = `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({ name: "backup-" + timeName + ".json", mimeType: "application/json", parents: [dayId] })}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${content}\r\n--${boundary}--`;
   const r = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": `multipart/related; boundary=${boundary}` }, body });
   if (!r.ok) throw new Error("তারিখের কপি তৈরি হয়নি (" + r.status + ")");
-  DB.lastDatedCopy = now;
+  DB.lastDatedCopy = now; try { localStorage.setItem("snLastDatedCopy", String(now)); } catch (e) {}
   // prune date folders older than 30 days
   const q = encodeURIComponent(`mimeType='application/vnd.google-apps.folder' and '${rootId}' in parents and trashed=false`);
   const lr = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=100`, { headers: { Authorization: "Bearer " + token } });
