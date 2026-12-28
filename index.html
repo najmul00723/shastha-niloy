@@ -2207,6 +2207,12 @@ function loadGIS() { return new Promise((res, rej) => { if (window.google?.accou
 async function driveToken(interactive) {
   if (!_driveToken) { try { const c = JSON.parse(localStorage.getItem("snDriveToken") || "null"); if (c) { _driveToken = c.t; _driveTokenExp = c.e; } } catch (e) {} }
   if (_driveToken && Date.now() < _driveTokenExp - 60000) return _driveToken;
+  if (window.snDesktop) {
+    const r = await window.snDesktop.driveToken(DB.driveDesktopClientId || "", DB.driveDesktopSecret || "", !!interactive);
+    _driveToken = r.access_token; _driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; DB.driveConnected = true;
+    try { localStorage.setItem("snDriveToken", JSON.stringify({ t: _driveToken, e: _driveTokenExp })); } catch (e) {}
+    return _driveToken;
+  }
   if (!DB.driveClientId) throw new Error("আগে সেটিংসে Google Client ID বসান");
   if (location.protocol !== "https:" && location.hostname !== "localhost") throw new Error("Drive ব্যাকআপের জন্য অ্যাপটি লাইভ লিংকে খুলতে হবে: https://najmul00723.github.io/shastha-niloy/ — সরাসরি HTML ফাইল খুললে Google অনুমতি দেবে না");
   await loadGIS();
@@ -2450,6 +2456,8 @@ function vSettings(el) {
     ${DB.clinic.signature ? `<button type="button" class="mt-2 px-3 py-1 rounded-md bg-light-error-container text-on-error-container font-label text-label-sm" onclick="removeSignature()">স্বাক্ষর সরিয়ে ফেলুন</button>` : ""}</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
       <div><label class="block font-label text-label-lg mb-1">Google Drive Client ID</label><input id="set_driveClientId" value="${esc(DB.driveClientId)}" placeholder="xxxx.apps.googleusercontent.com" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
+      <div><label class="block font-label text-label-lg mb-1">EXE-এর জন্য Desktop Client ID</label><input id="set_driveDesktopClientId" value="${esc(DB.driveDesktopClientId || "")}" placeholder="xxxx.apps.googleusercontent.com" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
+      <div><label class="block font-label text-label-lg mb-1">EXE-এর জন্য Desktop Client Secret</label><input id="set_driveDesktopSecret" type="password" value="${esc(DB.driveDesktopSecret || "")}" placeholder="Desktop client-এর secret" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
       <div><label class="block font-label text-label-lg mb-1">PIN লক ${DB.pinHash || DB.pin ? "(সেট করা আছে — বদলাতে নতুন PIN লিখুন, বন্ধ করতে বন্ধ লিখুন)" : "(খালি রাখলে বন্ধ)"}</label><input id="set_pin" inputmode="numeric" value="" placeholder="যেমন: 1234" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
     </div>
     <div class="flex flex-wrap gap-gutter-sm">
@@ -2477,7 +2485,7 @@ function vSettings(el) {
 }
 function saveSettings() {
   DB.clinic = { name: document.getElementById("set_name").value, doctor: document.getElementById("set_doctor").value, address: document.getElementById("set_address").value, phone: document.getElementById("set_phone").value, cardText: document.getElementById("set_card").value, signature: DB.clinic.signature || "" };
-  { const pv = document.getElementById("set_pin").value.trim(); if (pv === "বন্ধ") { DB.pin = ""; DB.pinHash = ""; } else if (pv) { pinHashOf(pv).then(hh => { DB.pinHash = hh; DB.pin = ""; save(); }); } } DB.driveClientId = document.getElementById("set_driveClientId").value.trim();
+  { const pv = document.getElementById("set_pin").value.trim(); if (pv === "বন্ধ") { DB.pin = ""; DB.pinHash = ""; } else if (pv) { pinHashOf(pv).then(hh => { DB.pinHash = hh; DB.pin = ""; save(); }); } } DB.driveClientId = document.getElementById("set_driveClientId").value.trim(); DB.driveDesktopClientId = document.getElementById("set_driveDesktopClientId").value.trim(); DB.driveDesktopSecret = document.getElementById("set_driveDesktopSecret").value.trim();
   audit("সেটিংস পরিবর্তন", ""); save(); toast("সেটিংস সংরক্ষিত হয়েছে"); render();
 }
 function cardTplChanged(v) { lastCardTpl = v; if (lastMadeCards.length) renderCardsOut(); toast("কার্ডের ডিজাইন বদলে হয়েছে"); }
