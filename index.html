@@ -898,7 +898,7 @@ function dueTable(list) {
         </tr>
       </thead>
       <tbody class="divide-y divide-light-outline-variant">
-        ${list.map(({ p, d }, idx) => `
+        ${list.map(({ p, d }) => `
           <tr class="hover:bg-light-error-container/25 cursor-pointer transition-colors" onclick="go('patient','${p.id}')">
             <td class="px-gutter-md py-gutter-sm">
               <div class="font-title text-body-md font-bold text-light-on-surface">${esc(p.name)}</div>
@@ -1027,7 +1027,7 @@ function listPatients() {
           </tr>
         </thead>
         <tbody class="divide-y divide-light-outline-variant">
-          ${list.map(({ p, d }) => `
+          ${list.map(({ p, d }, idx) => `
             <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors" onclick="go('patient','${p.id}')">
               <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums">${bn(idx + 1)}</td>
               <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant">${p.id}</td>
