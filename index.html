@@ -898,7 +898,7 @@ function dueTable(list) {
         </tr>
       </thead>
       <tbody class="divide-y divide-light-outline-variant">
-        ${list.map(({ p, d }) => `
+        ${list.map(({ p, d }, idx) => `
           <tr class="hover:bg-light-error-container/25 cursor-pointer transition-colors" onclick="go('patient','${p.id}')">
             <td class="px-gutter-md py-gutter-sm">
               <div class="font-title text-body-md font-bold text-light-on-surface">${esc(p.name)}</div>
@@ -912,13 +912,59 @@ function dueTable(list) {
   </div>`;
 }
 
+
+/* Alphabetical order (Bengali অ-হ first, then English A-Z) + professional search */
+const _nameCollator = new Intl.Collator("bn", { sensitivity: "base", numeric: true });
+function normSearch(v) {
+  return String(v || "").toLowerCase()
+    .replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d))
+    .replace(/[.,\-_/()]/g, " ").replace(/\s+/g, " ").trim();
+}
+function patientSearchText(p) {
+  return normSearch([p.name, p.bnName, p.father, p.bnFather, p.address, p.village, p.mobile, p.id].join(" "));
+}
+function comparePatientNames(a, b) {
+  const pa = a.p || a, pb = b.p || b;
+  return _nameCollator.compare(String(pa.name || "").trim(), String(pb.name || "").trim())
+    || _nameCollator.compare(String(pa.father || ""), String(pb.father || ""))
+    || String(pa.id || "").localeCompare(String(pb.id || ""));
+}
+const _bnToEnInitial = {"অ":"ao","আ":"a","ই":"ie","ঈ":"ie","উ":"u","ঊ":"u","ঋ":"r","এ":"ea","ঐ":"aoi","ও":"o","ঔ":"ou","ক":"kcq","খ":"k","গ":"g","ঘ":"g","ঙ":"n","চ":"cs","ছ":"cs","জ":"jz","ঝ":"j","ঞ":"n","ট":"t","ঠ":"t","ড":"d","ঢ":"d","ণ":"n","ত":"t","থ":"t","দ":"d","ধ":"d","ন":"n","প":"p","ফ":"fp","ব":"bv","ভ":"bv","ম":"m","য":"yj","র":"r","ল":"l","শ":"s","ষ":"s","স":"s","হ":"h","ড়":"r","ঢ়":"r","য়":"yj"};
+function initialEquivalent(p, q) {
+  if (!q || [...q].length !== 1) return false;
+  const names = [p.name, p.bnName].map(v => String(v || "").trim()).filter(Boolean);
+  return names.some(n => {
+    const first = [...n][0].toLowerCase();
+    if (_bnToEnInitial[q]) return _bnToEnInitial[q].includes(first);
+    if (/^[a-z]$/.test(q)) return !!(_bnToEnInitial[first] && _bnToEnInitial[first].includes(q));
+    return false;
+  });
+}
+function matchesPatient(p, q) {
+  const nq = normSearch(q);
+  if (!nq) return true;
+  const text = patientSearchText(p);
+  return nq.split(" ").every(w => text.includes(w)) || initialEquivalent(p, nq);
+}
+function patientSearchRank(p, q) {
+  const nq = normSearch(q);
+  if (!nq) return 0;
+  const names = [p.name, p.bnName].map(normSearch).filter(Boolean);
+  if (names.some(n => n.startsWith(nq))) return 0;
+  if (initialEquivalent(p, nq)) return 1;
+  const words = patientSearchText(p).split(" ");
+  if (nq.split(" ").every(w => words.some(x => x.startsWith(w)))) return 2;
+  return 3;
+}
+function sortPatientsAlpha(list, q) {
+  return list.sort((a, b) => (patientSearchRank(a.p, q) - patientSearchRank(b.p, q)) || comparePatientNames(a, b));
+}
+
 function searchPatients(q) {
-  q = (q || "").trim().toLowerCase();
-  if (!q) return [];
-  return DB.patients
-    .filter(p => [p.name, p.father, p.address, p.village, p.mobile, p.id].join(" ").toLowerCase().includes(q))
-    .map(p => ({ p, d: patientDue(p) }))
-    .sort((a, b) => b.d - a.d);
+  if (!(q || "").trim()) return [];
+  return sortPatientsAlpha(DB.patients
+    .filter(p => matchesPatient(p, q))
+    .map(p => ({ p, d: patientDue(p) })), q);
 }
 function dashSearch(q) {
   document.getElementById("dashRes").innerHTML = q ? dueTable(searchPatients(q)) : "";
@@ -942,7 +988,7 @@ function vPatients(el) {
     <div class="flex flex-col md:flex-row gap-gutter-sm items-stretch md:items-center">
       <div class="relative flex-1">
         <span class="material-symbols-outlined text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 text-title-md" aria-hidden="true">search</span>
-        <input id="q" type="text" placeholder="নাম / পিতার নাম / গ্রাম / মোবাইল / ID দিয়ে খুঁজুন" oninput="listPatients()" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-md border border-light-outline-variant bg-light-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary">
+        <input id="q" type="text" placeholder="নাম / বাংলা নাম / পিতার নাম / গ্রাম / মোবাইল / ID — প্রথম অক্ষর লিখলেই তালিকা আসবে" oninput="listPatients()" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-md border border-light-outline-variant bg-light-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary">
       </div>
       <select id="vFilter" onchange="listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
         <option value="">সব গ্রাম</option>
@@ -963,16 +1009,16 @@ function listPatients() {
   const q = document.getElementById("q").value.trim().toLowerCase();
   const v = document.getElementById("vFilter").value;
   const od = document.getElementById("onlyDue").checked;
-  let list = DB.patients
+  let list = sortPatientsAlpha(DB.patients
     .map(p => ({ p, d: patientDue(p) }))
-    .filter(({ p, d }) => (!v || p.village === v) && (!od || d > 0) && (!q || [p.name, p.father, p.address, p.village, p.mobile, p.id].join(" ").toLowerCase().includes(q)))
-    .sort((a, b) => b.d - a.d);
+    .filter(({ p, d }) => (!v || p.village === v) && (!od || d > 0) && matchesPatient(p, q)), q);
 
   document.getElementById("pList").innerHTML = list.length ? `
     <div class="w-full overflow-x-auto rounded-md border border-light-outline-variant">
       <table class="w-full border-collapse text-left">
         <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
           <tr>
+            <th class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-primary">ক্রমিক</th>
             <th class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-primary">ID</th>
             <th class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-primary">রোগীর নাম</th>
             <th class="px-gutter-md py-gutter-sm font-label text-label-sm text-light-primary">গ্রাম</th>
@@ -983,9 +1029,11 @@ function listPatients() {
         <tbody class="divide-y divide-light-outline-variant">
           ${list.map(({ p, d }) => `
             <tr class="hover:bg-light-surface-container-low cursor-pointer transition-colors" onclick="go('patient','${p.id}')">
+              <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums">${bn(idx + 1)}</td>
               <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface-variant">${p.id}</td>
               <td class="px-gutter-md py-gutter-sm">
                 <div class="font-title text-body-md font-semibold text-light-on-surface">${esc(p.name)}</div>
+                ${p.bnName && p.bnName !== p.name ? `<div class="font-body text-label-sm text-light-on-surface-variant">${esc(p.bnName)}</div>` : ""}
                 ${p.father ? `<div class="font-body text-label-sm text-light-on-surface-variant">${esc(p.father)}</div>` : ""}
               </td>
               <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">${esc(p.village || "—")}</td>
