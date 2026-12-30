@@ -492,7 +492,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </head>
 <body class="bg-light-surface text-light-on-surface font-body text-body-md antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
 <div id="splash"><img id="splashLogo" alt="স্বাস্থ্য নিলয়"><div style="color:#fff;font-size:26px;font-weight:700">স্বাস্থ্য নিলয়</div><div style="color:#BFE3D0;font-size:14px">Dr. AB Siddik · বাথাগাছি, মহেশপুর, ঝিনাইদহ</div></div>
-<script>(function(){var u=getComputedStyle(document.documentElement).getPropertyValue("--sn-logo").trim().replace(/^url\(["']?/,"").replace(/["']?\)$/,"");["splashLogo"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=u});setTimeout(function(){var s=document.getElementById("splash");if(s){s.style.opacity="0";setTimeout(function(){s.remove()},550)}},1600)})();</script>
+<script>(function(){var u=getComputedStyle(document.documentElement).getPropertyValue("--sn-logo").trim().replace(/^url\(["']?/,"").replace(/["']?\)$/,"");["splashLogo"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=u});setTimeout(function(){var s=document.getElementById("splash");if(s){s.style.opacity="0";s.style.pointerEvents="none";setTimeout(function(){s.remove()},550)}},1600)})();</script>
 
 
   <!-- Top App Header -->
@@ -971,6 +971,7 @@ function dashSearch(q) {
 }
 
 /* ---------- Patients ---------- */
+let _pVillageFilter = "";
 function vPatients(el) {
   el.innerHTML = `
   <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
@@ -990,9 +991,9 @@ function vPatients(el) {
         <span class="material-symbols-outlined text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 text-title-md" aria-hidden="true">search</span>
         <input id="q" type="text" placeholder="নাম / বাংলা নাম / পিতার নাম / গ্রাম / মোবাইল / ID — প্রথম অক্ষর লিখলেই তালিকা আসবে" oninput="listPatients()" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-md border border-light-outline-variant bg-light-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary">
       </div>
-      <select id="vFilter" onchange="listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
+      <select id="vFilter" onchange="_pVillageFilter=this.value;listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
         <option value="">সব গ্রাম</option>
-        ${DB.villages.map(v => `<option>${esc(v)}</option>`).join("")}
+        ${DB.villages.map(v => `<option ${v === _pVillageFilter ? "selected" : ""}>${esc(v)}</option>`).join("")}
       </select>
       <label class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant cursor-pointer font-label text-label-lg text-light-on-surface shrink-0">
         <input type="checkbox" id="onlyDue" onchange="listPatients()" class="rounded text-light-primary focus:ring-light-primary">
@@ -1053,11 +1054,14 @@ function openModal(html) {
   const wrap = document.getElementById("modalWrap");
   wrap.classList.remove("hidden");
   wrap.classList.add("flex");
+  wrap.style.pointerEvents = "auto";
 }
 function closeModal() {
   const wrap = document.getElementById("modalWrap");
   wrap.classList.add("hidden");
   wrap.classList.remove("flex");
+  wrap.style.pointerEvents = "none";
+  document.getElementById("modalBox").innerHTML = "";
 }
 document.getElementById("modalWrap").addEventListener("click", e => { if (e.target.id === "modalWrap") closeModal(); });
 
@@ -1331,10 +1335,36 @@ function saveEntry(pid, type, eid) {
   save(); closeModal(); toast("হিসাব আপডেট হয়েছে — নতুন বকেয়া " + tk(patientDue(p))); render();
 }
 function voidEntry(pid, eid) {
-  if (!confirm("এই এন্ট্রি বাতিল (void) করবেন? হিসাব থেকে বাদ যাবে, কিন্তু রেকর্ড থেকে যাবে।")) return;
+  openModal(`<h2 class="font-headline text-headline-md text-light-primary mb-2">এন্ট্রি বাতিল / মুছুন</h2>
+  <p class="text-body-md text-light-on-surface-variant mb-3">কোনটি করবেন বেছে নিন:</p>
+  <div class="flex flex-col gap-2">
+    <button type="button" class="py-gutter-sm rounded-md bg-warning-container text-on-warning-container font-label text-label-lg" onclick="voidEntryConfirm('${pid}','${eid}')">বাতিল করুন (রেকর্ড থেকে যাবে, হিসাবে ধরা হবে না)</button>
+    <button type="button" class="py-gutter-sm rounded-md bg-light-error text-light-on-error font-label text-label-lg" onclick="deleteEntryConfirm('${pid}','${eid}')">সম্পূর্ণ মুছুন (পুরোপুরি মুছে যাবে)</button>
+    <button type="button" class="py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="closeModal()">ফিরে যান</button>
+  </div>`);
+}
+function voidEntryConfirm(pid, eid) {
   const p = DB.patients.find(x => x.id === pid);
   p.entries.find(x => x.id === eid).voided = true;
-  audit("এন্ট্রি বাতিল", p.name); save(); render();
+  audit("এন্ট্রি বাতিল", p.name); save(); closeModal(); render();
+}
+function deleteEntryConfirm(pid, eid) {
+  const p = DB.patients.find(x => x.id === pid);
+  const e = p.entries.find(x => x.id === eid);
+  openModal(`<h2 class="font-headline text-headline-md text-light-error mb-2">সম্পূর্ণ মুছুন</h2>
+  <p class="text-body-md mb-2">রোগী: <b>${esc(p.name)}</b><br>এন্ট্রি: ${esc(e.desc || "")} · বিল ${tk(e.price)} · জমা ${tk(e.paid)}</p>
+  <p class="text-body-md text-light-on-surface-variant mb-3">এই এন্ট্রি পুরোপুরি মুছে যাবে, ফেরত আনা যাবে না। নিশ্চিত হতে নিচে <b>DELETE</b> লিখুন।</p>
+  <input id="delEntryWord" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm mb-3" placeholder="DELETE">
+  <div class="flex gap-gutter-sm">
+    <button type="button" class="flex-1 py-gutter-sm rounded-md bg-light-error text-light-on-error font-label text-label-lg" onclick="deleteEntryDo('${pid}','${eid}')">হ্যাঁ, সম্পূর্ণ মুছুন</button>
+    <button type="button" class="py-gutter-sm px-gutter-lg rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="closeModal()">বাতিল</button>
+  </div>`);
+}
+function deleteEntryDo(pid, eid) {
+  if (document.getElementById("delEntryWord").value.trim() !== "DELETE") return toast("মোছা বাতিল হয়েছে — DELETE লিখুন");
+  const p = DB.patients.find(x => x.id === pid);
+  p.entries = p.entries.filter(x => x.id !== eid);
+  audit("এন্ট্রি সম্পূর্ণ মোছা", p.name); save(); closeModal(); toast("এন্ট্রি সম্পূর্ণ মুছে গেছে"); render();
 }
 
 /* ---------- Hal Khata sessions ---------- */
@@ -1470,7 +1500,7 @@ function vCards(el) {
     <div class="flex flex-col sm:flex-row gap-gutter-sm">
       <input id="cardQ" placeholder="নাম দিয়ে খুঁজুন" oninput="cardList()" class="flex-1 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
       <select id="cardVillage" onchange="cardList()" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><option value="">সব গ্রাম</option>${DB.villages.map(v => `<option>${esc(v)}</option>`).join("")}</select>
-      <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="selectAllCards(true)">সবাইকে সিলেক্ট</button>
+      <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" id="selectAllBtn" onclick="toggleSelectAllCards()">সবাইকে সিলেক্ট</button>
     </div>
     <div class="flex flex-wrap items-center gap-gutter-sm">
       <label class="inline-flex items-center gap-2 font-label text-label-lg">প্রতি A4 পেজে কার্ড:
@@ -1499,8 +1529,9 @@ function cardList() {
     <label class="flex items-center justify-between px-gutter-md py-gutter-sm hover:bg-light-surface-container-low cursor-pointer">
       <span class="flex flex-wrap items-center gap-gutter-sm"><input type="checkbox" class="cardSel rounded text-light-primary" ${_cardSelSet.has(p.id) ? "checked" : ""} onchange="toggleCardSel('${p.id}', this.checked)" value="${p.id}"> <b>${esc(p.name)}</b> · <span class="text-light-on-surface-variant">${esc(p.village || "")}</span>
       ${bnOn ? `<span class="flex flex-wrap items-center gap-1 text-body-md text-light-on-surface-variant">মূল নাম: <b>${esc(p.name)}</b>${p.father ? " · " + esc(p.father) : ""} →</span>
-      <input placeholder="কার্ডে বাংলা নাম" value="${esc(p.bnName || "")}" onchange="setBnName('${p.id}','bnName',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
-      <input placeholder="পিতার বাংলা নাম" value="${esc(p.bnFather || "")}" onchange="setBnName('${p.id}','bnFather',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">` : ""}</span>
+      <input id="bnName_${p.id}" placeholder="কার্ডে বাংলা নাম" value="${esc(p.bnName || "")}" onchange="setBnName('${p.id}','bnName',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
+      <input id="bnFather_${p.id}" placeholder="পিতার বাংলা নাম" value="${esc(p.bnFather || "")}" onchange="setBnName('${p.id}','bnFather',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
+      <button type="button" class="px-3 py-1 rounded-md bg-success text-on-success font-label text-label-sm" onclick="event.stopPropagation();saveBnNames('${p.id}')">সেভ</button>` : ""}</span>
       <span class="font-bold text-light-error tabular-nums">${tk(d)}</span>
     </label>`).join("") : `<p class="p-gutter-md text-light-on-surface-variant">কোনো রোগী নেই</p>`;
   updateCardCount();
@@ -1509,6 +1540,12 @@ function setBnName(pid, field, val) {
   const p = DB.patients.find(x => x.id === pid); if (!p) return;
   p[field] = val.trim(); save(); toast("বাংলা নাম সংরক্ষিত হয়েছে");
 }
+function saveBnNames(pid) {
+  const p = DB.patients.find(x => x.id === pid); if (!p) return;
+  p.bnName = (document.getElementById("bnName_" + pid)?.value || "").trim();
+  p.bnFather = (document.getElementById("bnFather_" + pid)?.value || "").trim();
+  save(); toast("বাংলা নাম সংরক্ষিত হয়েছে");
+}
 function toggleCardSel(id, on) { if (on) _cardSelSet.add(id); else _cardSelSet.delete(id); updateCardCount(); }
 function updateCardCount() {
   const n = _cardSelSet.size;
@@ -1516,6 +1553,13 @@ function updateCardCount() {
   if (el) el.textContent = "সিলেক্ট করা কার্ড: " + bn(n) + "টি";
 }
 function selectAllCards(on) { document.querySelectorAll(".cardSel").forEach(c => { c.checked = on; if (on) _cardSelSet.add(c.value); else _cardSelSet.delete(c.value); }); updateCardCount(); }
+function toggleSelectAllCards() {
+  const boxes = [...document.querySelectorAll(".cardSel")];
+  const allOn = boxes.length > 0 && boxes.every(c => c.checked);
+  selectAllCards(!allOn);
+  const btn = document.getElementById("selectAllBtn");
+  if (btn) btn.textContent = allOn ? "সবাইকে সিলেক্ট" : "সবাইকে আনসিলেক্ট";
+}
 function cardTextHTML(t) {
   return esc(t || "").replace(/\+\+(.+?)\+\+/g, '<span style="font-size:1.25em">$1</span>').replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/__(.+?)__/g, "<u>$1</u>").replace(/\n/g, "<br>");
 }
@@ -2188,6 +2232,7 @@ function vBackup(el) {
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg" onclick="driveConnect()">Google Drive সংযোগ করুন</button>
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg" onclick="driveBackup(true)">এখনই Drive-এ ব্যাকআপ করুন</button>
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="driveRestore()">Drive থেকে Restore করুন</button>
+      <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-error-container text-light-on-error-container font-label text-label-lg" onclick="driveDisconnect()">Drive সংযোগ বিচ্ছিন্ন করুন</button>
     </div>
     <hr class="border-light-outline-variant">
     <h3 class="font-headline text-headline-md">Restore করুন</h3>
@@ -2217,9 +2262,17 @@ async function driveToken(interactive) {
   if (location.protocol !== "https:" && location.hostname !== "localhost") throw new Error("Drive ব্যাকআপের জন্য অ্যাপটি লাইভ লিংকে খুলতে হবে: https://najmul00723.github.io/shastha-niloy/ — সরাসরি HTML ফাইল খুললে Google অনুমতি দেবে না");
   await loadGIS();
   if (!_tokenClient) { _tokenClient = google.accounts.oauth2.initTokenClient({ client_id: DB.driveClientId, scope: "https://www.googleapis.com/auth/drive.file", error_callback: e => { _tokenResolve?.reject(new Error(e?.type || "Google অনুমতি পাওয়া যায়নি")); }, callback: r => { if (r.error) { _tokenResolve?.reject(new Error(r.error)); return; } _driveToken = r.access_token; _driveTokenExp = Date.now() + (r.expires_in || 3600) * 1000; DB.driveConnected = true; try{localStorage.setItem("snDriveToken",JSON.stringify({t:_driveToken,e:_driveTokenExp}))}catch(e){} _tokenResolve?.resolve(_driveToken); } }); }
-  return new Promise((resolve, reject) => { _tokenResolve = { resolve, reject }; _tokenClient.requestAccessToken({ prompt: interactive && !DB.driveConnected ? "consent" : "" }); });
+  return new Promise((resolve, reject) => { _tokenResolve = { resolve, reject }; _tokenClient.requestAccessToken({ prompt: _forceAccountChooser ? "select_account consent" : (interactive && !DB.driveConnected ? "consent" : "") }); _forceAccountChooser = false; });
 }
 async function driveConnect() { try { await driveToken(true); toast("Google Drive সংযোগ হয়েছে"); } catch (e) { toast("সংযোগ হয়নি: " + e.message); } }
+let _forceAccountChooser = false;
+async function driveDisconnect() {
+  if (!confirm("Drive সংযোগ বিচ্ছিন্ন করবেন? এরপর সংযোগ চাপলে আবার লগিন পেজ আসবে, অন্য ইমেইল দিয়ে লগিন করা যাবে।")) return;
+  _driveToken = ""; _driveTokenExp = 0; DB.driveConnected = false; _forceAccountChooser = true;
+  try { localStorage.removeItem("snDriveToken"); } catch (e) {}
+  if (window.snDesktop?.driveDisconnect) { try { await window.snDesktop.driveDisconnect(); } catch (e) {} }
+  save(); toast("Drive সংযোগ বিচ্ছিন্ন হয়েছে — এখন সংযোগ চাপলে লগিন পেজ আসবে");
+}
 async function driveFindBackup(token) { const q = encodeURIComponent("name='shastha-niloy-backup.json' and trashed=false"); const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: { Authorization: "Bearer " + token } }); if (!r.ok) throw new Error("Drive উত্তর দেয়নি (" + r.status + ")"); const data = await r.json(); return data.files?.[0]?.id || ""; }
 async function driveCreateBackupFile(token, name, content) {
   const boundary = "sn" + Date.now() + Math.random().toString(36).slice(2);
