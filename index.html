@@ -740,7 +740,9 @@ function vDashboard(el) {
     recent.push({ p, e });
   }));
   recent.sort((a, b) => (b.e.date || "").localeCompare(a.e.date || ""));
-  const dueList = [...DB.patients].map(p => ({ p, d: patientDue(p) })).filter(x => x.d > 0).sort((a, b) => b.d - a.d);
+  const dueList = [...DB.patients].map(p => ({ p, d: patientDue(p) })).filter(x => x.d > 0).sort((a, b) => bnOn ? ((a.p.bnName ? 1 : 0) - (b.p.bnName ? 1 : 0)) || (b.d - a.d) : (b.d - a.d));
+  const cc = document.getElementById("cardCountLine");
+  if (cc) cc.textContent = (v ? (v + " গ্রামে মোট রোগী: " + bn(DB.patients.filter(x => x.village === v).length) + " জন") : ("মোট রোগী: " + bn(DB.patients.length) + " জন")) + (minDue > 0 ? (" · ন্যূনতম " + bn(minDue) + " টাকায় কার্ড হবে: " + bn(list.length) + " জনের") : (" · এই তালিকায়: " + bn(list.length) + " জন"));
   const sess = DB.sessions.find(s => s.status === "চলমান");
 
   el.innerHTML = `
@@ -844,7 +846,8 @@ function vDashboard(el) {
         <h3 class="font-headline text-headline-md text-light-error" data-design-text-token="headline-md">বকেয়া রোগীদের তালিকা</h3>
         <button type="button" onclick="go('patients')" class="px-gutter-md py-gutter-xs rounded-md bg-light-error-container text-light-on-error-container font-label text-label-sm hover:opacity-90">সব দেখুন →</button>
       </div>
-      ${dueTable(dueList)}
+      ${dueTable(dueList.slice(0, _dashDueCount))}
+      ${dueList.length > _dashDueCount ? `<div class="text-center pt-gutter-sm"><button type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="_dashDueCount+=20;render()">আরো দেখুন (${bn(Math.min(_dashDueCount, dueList.length))} / ${bn(dueList.length)} জন দেখানো হচ্ছে)</button></div>` : ""}
     </div>
 
     <div class="bg-light-surface-container-lowest border-2 border-info/25 rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
@@ -973,13 +976,14 @@ function dashSearch(q) {
 /* ---------- Patients ---------- */
 let _pVillageFilter = "";
 let _pShowCount = 100;
+let _dashDueCount = 20;
 function vPatients(el) {
   el.innerHTML = `
   <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
       <div>
         <h2 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">রোগী ও বকেয়া তালিকা</h2>
-        <p class="font-body text-body-md text-light-on-surface-variant">মোট নিবন্ধিত রোগী: ${bn(DB.patients.length)} জন</p>
+        <p id="pCountLine" class="font-body text-body-md text-light-on-surface-variant">মোট নিবন্ধিত রোগী: ${bn(DB.patients.length)} জন</p>
       </div>
       <button type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg hover:opacity-90 transition-colors" onclick="patientForm()">
         <span class="material-symbols-outlined text-title-md" aria-hidden="true">person_add</span>
@@ -1016,6 +1020,8 @@ function listPatients() {
     .filter(({ p, d }) => (!v || p.village === v) && (!od || d > 0) && matchesPatient(p, q)), q);
 
   const totalList = list.length;
+  const pc = document.getElementById("pCountLine");
+  if (pc) pc.textContent = v ? (v + " গ্রামে নিবন্ধিত রোগী: " + bn(DB.patients.filter(x => x.village === v).length) + " জন") : ("মোট নিবন্ধিত রোগী: " + bn(DB.patients.length) + " জন");
   list = list.slice(0, _pShowCount);
   document.getElementById("pList").innerHTML = list.length ? `
     <div class="w-full overflow-x-auto rounded-md border border-light-outline-variant">
@@ -1545,7 +1551,7 @@ function vCards(el) {
     </div>
     <div class="flex flex-col sm:flex-row gap-gutter-sm">
       <input id="cardQ" placeholder="নাম দিয়ে খুঁজুন" oninput="cardList()" class="flex-1 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
-      <select id="cardVillage" onchange="cardList()" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><option value="">সব গ্রাম</option>${DB.villages.map(v => `<option>${esc(v)}</option>`).join("")}</select>
+      <select id="cardVillage" onchange="_cardVillageFilter=this.value;cardList()" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><option value="">সব গ্রাম</option>${DB.villages.map(v => `<option ${v===_cardVillageFilter?"selected":""}>${esc(v)}</option>`).join("")}</select>
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" id="selectAllBtn" onclick="toggleSelectAllCards()">সবাইকে সিলেক্ট</button>
     </div>
     <div class="flex flex-wrap items-center gap-gutter-sm">
@@ -1560,20 +1566,22 @@ function vCards(el) {
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg" onclick="downloadCardsZip()">সব কার্ড ZIP ডাউনলোড</button>
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="downloadAllCardsHTML()">এক ফাইলে ডাউনলোড</button>
     </div>
+    <p id="cardCountLine" class="font-body text-body-md text-light-on-surface-variant"></p>
     <div id="cardPick" class="max-h-64 overflow-y-auto border border-light-outline-variant rounded-md divide-y divide-light-outline-variant"></div>
   </div>
   <div id="cardOut">${DB.cards.length ? `<div class="noprint bg-light-surface-container-low border border-light-outline-variant rounded-lg p-gutter-md"><b>আগে তৈরি কার্ড: ${bn(DB.cards.length)}টি</b></div>` : ""}</div>`;
   cardList();
 }
 let _cardSelSet = new Set();
+let _cardVillageFilter = "";
 function cardList() {
   const q = (document.getElementById("cardQ").value || "").toLowerCase(), v = document.getElementById("cardVillage").value, od = document.getElementById("cardOnlyDue").checked;
   const minDue = parseFloat(document.getElementById("cardMinDue")?.value) || 0;
   const bnOn = document.getElementById("cardBnToggle")?.checked;
   const list = DB.patients.map(p => ({ p, d: patientDue(p) })).filter(({ p, d }) => (!od || d > 0) && d >= minDue && (!v || p.village === v) && (!q || (p.name + " " + (p.bnName || "") + " " + (p.bnFather || "")).toLowerCase().includes(q))).sort((a, b) => b.d - a.d);
-  document.getElementById("cardPick").innerHTML = list.length ? list.map(({ p, d }) => `
+  document.getElementById("cardPick").innerHTML = list.length ? list.map(({ p, d }, idx) => `
     <label class="flex items-center justify-between px-gutter-md py-gutter-sm hover:bg-light-surface-container-low cursor-pointer">
-      <span class="flex flex-wrap items-center gap-gutter-sm"><input type="checkbox" class="cardSel rounded text-light-primary" ${_cardSelSet.has(p.id) ? "checked" : ""} onchange="toggleCardSel('${p.id}', this.checked)" value="${p.id}"> <b>${esc(p.name)}</b> · <span class="text-light-on-surface-variant">${esc(p.village || "")}</span>
+      <span class="flex flex-wrap items-center gap-gutter-sm"><span class="font-bold text-light-primary tabular-nums">${bn(idx + 1)}.</span><input type="checkbox" class="cardSel rounded text-light-primary" ${_cardSelSet.has(p.id) ? "checked" : ""} onchange="toggleCardSel('${p.id}', this.checked)" value="${p.id}"> <b>${esc(p.name)}</b> · <span class="text-light-on-surface-variant">${esc(p.village || "")}</span>
       ${bnOn ? `<span class="flex flex-wrap items-center gap-1 text-body-md text-light-on-surface-variant">মূল নাম: <b>${esc(p.name)}</b>${p.father ? " · " + esc(p.father) : ""} →</span>
       <input id="bnName_${p.id}" placeholder="কার্ডে বাংলা নাম" value="${esc(p.bnName || "")}" onchange="setBnName('${p.id}','bnName',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
       <input id="bnFather_${p.id}" placeholder="পিতার বাংলা নাম" value="${esc(p.bnFather || "")}" onchange="setBnName('${p.id}','bnFather',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
