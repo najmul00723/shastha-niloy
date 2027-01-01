@@ -491,8 +491,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </style>
 </head>
 <body class="bg-light-surface text-light-on-surface font-body text-body-md antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
-<div id="splash"><img id="splashLogo" alt="স্বাস্থ্য নিলয়"><div style="color:#fff;font-size:26px;font-weight:700">স্বাস্থ্য নিলয়</div><div style="color:#BFE3D0;font-size:14px">Dr. AB Siddik · বাথাগাছি, মহেশপুর, ঝিনাইদহ</div></div>
-<script>(function(){var u=getComputedStyle(document.documentElement).getPropertyValue("--sn-logo").trim().replace(/^url\(["']?/,"").replace(/["']?\)$/,"");["splashLogo"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=u});setTimeout(function(){var s=document.getElementById("splash");if(s){s.style.opacity="0";s.style.pointerEvents="none";setTimeout(function(){s.remove()},550)}},1600)})();</script>
+<div id="splash"><img id="splashLogo" alt="স্বাস্থ্য নিলয়"><div id="splashName" style="color:#fff;font-size:26px;font-weight:700">স্বাস্থ্য নিলয়</div><div id="splashSub" style="color:#BFE3D0;font-size:14px">Dr. AB Siddik · বাথাগাছি, মহেশপুর, ঝিনাইদহ</div></div>
+<script>(function(){var u=getComputedStyle(document.documentElement).getPropertyValue("--sn-logo").trim().replace(/^url\(["']?/,"").replace(/["']?\)$/,"");["splashLogo"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=u});try{var db=JSON.parse(localStorage.getItem("shasthaNiloyDB_v3_newdesign")||"null");if(db&&db.clinic){if(db.clinic.name)document.getElementById("splashName").textContent=db.clinic.name;var sub=[db.clinic.doctor,db.clinic.address].filter(Boolean).join(" · ");if(sub)document.getElementById("splashSub").textContent=sub;}}catch(e){}setTimeout(function(){var s=document.getElementById("splash");if(s){s.style.opacity="0";s.style.pointerEvents="none";setTimeout(function(){s.remove()},550)}},1600)})();</script>
 
 
   <!-- Top App Header -->
