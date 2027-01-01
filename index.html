@@ -972,6 +972,7 @@ function dashSearch(q) {
 
 /* ---------- Patients ---------- */
 let _pVillageFilter = "";
+let _pShowCount = 100;
 function vPatients(el) {
   el.innerHTML = `
   <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
@@ -989,14 +990,14 @@ function vPatients(el) {
     <div class="flex flex-col md:flex-row gap-gutter-sm items-stretch md:items-center">
       <div class="relative flex-1">
         <span class="material-symbols-outlined text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 text-title-md" aria-hidden="true">search</span>
-        <input id="q" type="text" placeholder="নাম / বাংলা নাম / পিতার নাম / গ্রাম / মোবাইল / ID — প্রথম অক্ষর লিখলেই তালিকা আসবে" oninput="listPatients()" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-md border border-light-outline-variant bg-light-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary">
+        <input id="q" type="text" placeholder="নাম / বাংলা নাম / পিতার নাম / গ্রাম / মোবাইল / ID — প্রথম অক্ষর লিখলেই তালিকা আসবে" oninput="_pShowCount=100;listPatients()" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-md border border-light-outline-variant bg-light-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary">
       </div>
-      <select id="vFilter" onchange="_pVillageFilter=this.value;listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
+      <select id="vFilter" onchange="_pVillageFilter=this.value;_pShowCount=100;listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
         <option value="">সব গ্রাম</option>
         ${DB.villages.map(v => `<option ${v === _pVillageFilter ? "selected" : ""}>${esc(v)}</option>`).join("")}
       </select>
       <label class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant cursor-pointer font-label text-label-lg text-light-on-surface shrink-0">
-        <input type="checkbox" id="onlyDue" onchange="listPatients()" class="rounded text-light-primary focus:ring-light-primary">
+        <input type="checkbox" id="onlyDue" onchange="_pShowCount=100;listPatients()" class="rounded text-light-primary focus:ring-light-primary">
         <span>শুধু বকেয়া</span>
       </label>
     </div>
@@ -1014,6 +1015,8 @@ function listPatients() {
     .map(p => ({ p, d: patientDue(p) }))
     .filter(({ p, d }) => (!v || p.village === v) && (!od || d > 0) && matchesPatient(p, q)), q);
 
+  const totalList = list.length;
+  list = list.slice(0, _pShowCount);
   document.getElementById("pList").innerHTML = list.length ? `
     <div class="w-full overflow-x-auto rounded-md border border-light-outline-variant">
       <table class="w-full border-collapse text-left">
@@ -1046,7 +1049,8 @@ function listPatients() {
             </tr>`).join("")}
         </tbody>
       </table>
-    </div>` : `<p class="p-gutter-md text-center text-light-on-surface-variant">কোনো রোগী পাওয়া যায়নি।</p>`;
+    </div>
+    ${totalList > list.length ? `<div class="text-center pt-gutter-sm"><button type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="_pShowCount+=100;listPatients()">আরো দেখুন (${bn(list.length)} / ${bn(totalList)} জন দেখানো হচ্ছে)</button></div>` : ""}` : `<p class="p-gutter-md text-center text-light-on-surface-variant">কোনো রোগী পাওয়া যায়নি।</p>`;
 }
 
 function openModal(html) {
@@ -1191,6 +1195,8 @@ function vPatient(el) {
       <div class="noprint flex flex-wrap items-center gap-gutter-xs">
         <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="patientForm('${p.id}')"><span class="material-symbols-outlined text-title-md">edit</span> সম্পাদনা</button>
         <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="window.print()"><span class="material-symbols-outlined text-title-md">print</span> প্রিন্ট</button>
+        ${p.mobile ? `<a href="tel:${esc(p.mobile)}" class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-success text-on-success font-label text-label-lg"><span class="material-symbols-outlined text-title-md">call</span> কল করুন</a>
+        <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-success-container text-on-success-container font-label text-label-lg" onclick="messagePatient('${p.id}')"><span class="material-symbols-outlined text-title-md">chat</span> মেসেজ</button>` : ""}
         <button type="button" class="inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-light-error text-light-on-error font-label text-label-lg" onclick="deletePatient('${p.id}')"><span class="material-symbols-outlined text-title-md">delete</span> ডিলিট</button>
       </div>
     </div>
@@ -1365,6 +1371,46 @@ function deleteEntryDo(pid, eid) {
   const p = DB.patients.find(x => x.id === pid);
   p.entries = p.entries.filter(x => x.id !== eid);
   audit("এন্ট্রি সম্পূর্ণ মোছা", p.name); save(); closeModal(); toast("এন্ট্রি সম্পূর্ণ মুছে গেছে"); render();
+}
+
+/* ---------- Patient message ---------- */
+function msgText(p, kind) {
+  const due = patientDue(p);
+  const sess = DB.sessions.find(s => s.status === "চলমান");
+  const name = p.bnName || p.name, father = p.bnFather || p.father || "";
+  const tpl = kind === "halkhata"
+    ? (DB.msgHalkhata || "আসসালামু আলাইকুম,\nজনাব {নাম} (পিতা: {পিতা}), {গ্রাম}\nশুভ হালখাতা উপলক্ষে আপনাকে আমন্ত্রণ জানাচ্ছি। আগামী {তারিখ} তারিখে হালখাতা অনুষ্ঠিত হবে।\nআপনার বর্তমান বকেয়া: {বকেয়া} টাকা।\nঅনুগ্রহ করে হালখাতার দিনে উপস্থিত হয়ে হিসাব পরিশোধ করবেন।\n— {ডাক্তার}, {ক্লিনিক}, {ঠিকানা}")
+    : (DB.msgGeneral || "আসসালামু আলাইকুম,\nজনাব {নাম} (পিতা: {পিতা}), {গ্রাম}\n{ক্লিনিক}-এ আপনার বর্তমান বকেয়া: {বকেয়া} টাকা।\nঅনুগ্রহ করে সুবিধামতো সময়ে পরিশোধ করবেন।\n— {ডাক্তার}, {ক্লিনিক}, {ঠিকানা}");
+  return tpl.replaceAll("{নাম}", name).replaceAll("{পিতা}", father).replaceAll("{গ্রাম}", p.village || "")
+    .replaceAll("{বকেয়া}", bn(due)).replaceAll("{তারিখ}", sess ? fmtDate(sess.date) : "")
+    .replaceAll("{ডাক্তার}", DB.clinic.doctor || "").replaceAll("{ক্লিনিক}", DB.clinic.name || "").replaceAll("{ঠিকানা}", DB.clinic.address || "");
+}
+function messagePatient(pid) {
+  const p = DB.patients.find(x => x.id === pid); if (!p || !p.mobile) return;
+  openModal(`<h2 class="font-headline text-headline-md text-light-primary mb-2">মেসেজ পাঠান — ${esc(p.name)}</h2>
+  <p class="text-body-md text-light-on-surface-variant mb-3">মোবাইল: ${bn(p.mobile)} · বকেয়া: ${tk(patientDue(p))}</p>
+  <label class="block font-label text-label-lg mb-1">মেসেজের ধরন</label>
+  <select id="msgKind" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm mb-3" onchange="document.getElementById('msgPreview').value=msgText(DB.patients.find(x=>x.id==='${pid}'),this.value)">
+    <option value="general">সাধারণ হিসাবের মেসেজ</option>
+    <option value="halkhata">হালখাতার মেসেজ</option>
+  </select>
+  <textarea id="msgPreview" rows="7" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm mb-3">${esc(msgText(p, "general"))}</textarea>
+  <div class="flex flex-wrap gap-gutter-sm">
+    <button type="button" class="flex-1 py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg" onclick="sendMsg('${pid}','whatsapp')">WhatsApp</button>
+    <button type="button" class="flex-1 py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg" onclick="sendMsg('${pid}','sms')">SMS</button>
+    <button type="button" class="flex-1 py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="sendMsg('${pid}','imo')">imo (কপি হবে)</button>
+    <button type="button" class="py-gutter-sm px-gutter-lg rounded-md bg-light-surface-container text-light-on-surface font-label text-label-lg" onclick="closeModal()">বাতিল</button>
+  </div>`);
+}
+function sendMsg(pid, via) {
+  const p = DB.patients.find(x => x.id === pid);
+  const text = document.getElementById("msgPreview").value;
+  let num = (p.mobile || "").replace(/[^0-9]/g, "");
+  if (num.startsWith("0")) num = "880" + num.slice(1);
+  if (via === "whatsapp") window.open("https://wa.me/" + num + "?text=" + encodeURIComponent(text), "_blank");
+  else if (via === "sms") location.href = "sms:" + p.mobile + "?body=" + encodeURIComponent(text);
+  else { navigator.clipboard?.writeText(text); toast("মেসেজ কপি হয়েছে — imo খুলে পেস্ট করে পাঠান"); }
+  closeModal();
 }
 
 /* ---------- Hal Khata sessions ---------- */
@@ -2508,6 +2554,8 @@ function vSettings(el) {
     <p class="text-body-md text-light-on-surface-variant mt-1">স্বাক্ষরের ছবির সাইজ: <b>৬০০ × ২০০ পিক্সেল</b> (চওড়া × উচ্চতা) হলে সবচেয়ে ভালো দেখাবে। সাদা বা স্বচ্ছ (transparent) ব্যাকগ্রাউন্ডের PNG ছবি ব্যবহার করুন। বড় ছবি দিলে অ্যাপ নিজে ছোট করে নেবে।</p>
     ${DB.clinic.signature ? `<button type="button" class="mt-2 px-3 py-1 rounded-md bg-light-error-container text-on-error-container font-label text-label-sm" onclick="removeSignature()">স্বাক্ষর সরিয়ে ফেলুন</button>` : ""}</div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+      <div><label class="block font-label text-label-lg mb-1">সাধারণ হিসাবের মেসেজের লেখা</label><textarea id="set_msgGeneral" rows="4" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">${esc(DB.msgGeneral || "আসসালামু আলাইকুম,\nজনাব {নাম} (পিতা: {পিতা}), {গ্রাম}\n{ক্লিনিক}-এ আপনার বর্তমান বকেয়া: {বকেয়া} টাকা।\nঅনুগ্রহ করে সুবিধামতো সময়ে পরিশোধ করবেন।\n— {ডাক্তার}, {ক্লিনিক}, {ঠিকানা}")}</textarea></div>
+      <div><label class="block font-label text-label-lg mb-1">হালখাতার মেসেজের লেখা</label><textarea id="set_msgHalkhata" rows="4" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">${esc(DB.msgHalkhata || "আসসালামু আলাইকুম,\nজনাব {নাম} (পিতা: {পিতা}), {গ্রাম}\nশুভ হালখাতা উপলক্ষে আপনাকে আমন্ত্রণ জানাচ্ছি। আগামী {তারিখ} তারিখে হালখাতা অনুষ্ঠিত হবে।\nআপনার বর্তমান বকেয়া: {বকেয়া} টাকা।\nঅনুগ্রহ করে হালখাতার দিনে উপস্থিত হয়ে হিসাব পরিশোধ করবেন।\n— {ডাক্তার}, {ক্লিনিক}, {ঠিকানা}")}</textarea><p class="text-body-md text-light-on-surface-variant mt-1">{নাম} {পিতা} {গ্রাম} {বকেয়া} {তারিখ} {ডাক্তার} {ক্লিনিক} {ঠিকানা} লিখলে ওই রোগীর তথ্য নিজে নিজে বসবে।</p></div>
       <div><label class="block font-label text-label-lg mb-1">Google Drive Client ID</label><input id="set_driveClientId" value="${esc(DB.driveClientId)}" placeholder="xxxx.apps.googleusercontent.com" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
       <div><label class="block font-label text-label-lg mb-1">EXE-এর জন্য Desktop Client ID</label><input id="set_driveDesktopClientId" value="${esc(DB.driveDesktopClientId || "")}" placeholder="xxxx.apps.googleusercontent.com" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
       <div><label class="block font-label text-label-lg mb-1">EXE-এর জন্য Desktop Client Secret</label><input id="set_driveDesktopSecret" type="password" value="${esc(DB.driveDesktopSecret || "")}" placeholder="Desktop client-এর secret" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
@@ -2538,7 +2586,7 @@ function vSettings(el) {
 }
 function saveSettings() {
   DB.clinic = { name: document.getElementById("set_name").value, doctor: document.getElementById("set_doctor").value, address: document.getElementById("set_address").value, phone: document.getElementById("set_phone").value, cardText: document.getElementById("set_card").value, signature: DB.clinic.signature || "" };
-  { const pv = document.getElementById("set_pin").value.trim(); if (pv === "বন্ধ") { DB.pin = ""; DB.pinHash = ""; } else if (pv) { pinHashOf(pv).then(hh => { DB.pinHash = hh; DB.pin = ""; save(); }); } } DB.driveClientId = document.getElementById("set_driveClientId").value.trim(); DB.driveDesktopClientId = document.getElementById("set_driveDesktopClientId").value.trim(); DB.driveDesktopSecret = document.getElementById("set_driveDesktopSecret").value.trim();
+  { const pv = document.getElementById("set_pin").value.trim(); if (pv === "বন্ধ") { DB.pin = ""; DB.pinHash = ""; } else if (pv) { pinHashOf(pv).then(hh => { DB.pinHash = hh; DB.pin = ""; save(); }); } } DB.msgGeneral = document.getElementById("set_msgGeneral").value; DB.msgHalkhata = document.getElementById("set_msgHalkhata").value; DB.driveClientId = document.getElementById("set_driveClientId").value.trim(); DB.driveDesktopClientId = document.getElementById("set_driveDesktopClientId").value.trim(); DB.driveDesktopSecret = document.getElementById("set_driveDesktopSecret").value.trim();
   audit("সেটিংস পরিবর্তন", ""); save(); toast("সেটিংস সংরক্ষিত হয়েছে"); render();
 }
 function cardTplChanged(v) { lastCardTpl = v; if (lastMadeCards.length) renderCardsOut(); toast("কার্ডের ডিজাইন বদলে হয়েছে"); }
