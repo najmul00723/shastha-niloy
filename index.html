@@ -700,13 +700,21 @@ function deletePara(v, name) { if (!confirm(name + " পাড়া মুছ�
 function moveToPara(v, name) {
   const list = DB.patients.filter(p => p.village === v);
   openModal(`<h2 class="font-headline text-headline-md mb-2">রোগী মুভ করুন — ${esc(v)}${name ? " (" + esc(name) + ")" : ""}</h2>
-  <p class="text-body-md text-light-on-surface-variant mb-3">যাদের এই পাড়ায় রাখতে চান টিক দিন।</p>
+  <p class="text-body-md text-light-on-surface-variant mb-2">যাদের এই পাড়ায় রাখতে চান টিক দিন।</p>
+  <div class="flex flex-wrap items-center gap-gutter-sm mb-3">
+    <input id="moveParaQ" placeholder="নাম / বাংলা নাম / পিতার নাম দিয়ে খুঁজুন" oninput="filterMovePara(this.value)" class="flex-1 min-w-48 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
+    <span id="moveParaCount" class="inline-flex items-center px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-lg">সিলেক্ট করা হয়েছে: ${bn(list.filter(p => p.para === name).length)} জন</span>
+  </div>
   <div class="max-h-64 overflow-y-auto border border-light-outline-variant rounded-md divide-y divide-light-outline-variant mb-3">
-  ${list.map(p => `<label class="flex items-center gap-2 px-3 py-2 cursor-pointer"><input type="checkbox" class="moveParaSel" value="${p.id}" ${p.para === name ? "checked" : ""}> <b>${esc(p.name)}</b> <span class="text-light-on-surface-variant">${esc(p.father || "")}${p.para && p.para !== name ? " · এখন: " + esc(p.para) : ""}</span></label>`).join("") || '<p class="p-3">এই গ্রামে রোগী নেই</p>'}
+  ${list.map((p, idx) => `<label class="moveParaRow flex items-center gap-2 px-3 py-2 cursor-pointer" data-search="${esc((p.name + " " + (p.bnName || "") + " " + (p.father || "") + " " + (p.bnFather || "")).toLowerCase())}"><span class="font-bold text-light-primary tabular-nums">${bn(idx + 1)}.</span><input type="checkbox" class="moveParaSel" value="${p.id}" ${p.para === name ? "checked" : ""} onchange="updateMoveParaCount()"> <b>${esc(p.name)}</b> <span class="text-light-on-surface-variant">${esc(p.father || "")}${p.para && p.para !== name ? " · এখন: " + esc(p.para) : ""}</span></label>`).join("") || '<p class="p-3">এই গ্রামে রোগী নেই</p>'}
   </div>
   <div class="flex gap-gutter-sm"><button type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg" onclick="confirmMovePara('${esc(v)}','${esc(name)}')">সংরক্ষণ করুন</button>
   <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="closeModal()">বাতিল</button></div>`);
 }
+function filterMovePara(q) { q = (q || "").trim().toLowerCase();
+  document.querySelectorAll(".moveParaRow").forEach(r => { r.style.display = (!q || r.dataset.search.includes(q)) ? "" : "none"; }); }
+function updateMoveParaCount() { const el = document.getElementById("moveParaCount");
+  if (el) el.textContent = "সিলেক্ট করা হয়েছে: " + bn(document.querySelectorAll(".moveParaSel:checked").length) + " জন"; }
 function confirmMovePara(v, name) { let n = 0;
   document.querySelectorAll(".moveParaSel").forEach(c => { const p = DB.patients.find(x => x.id === c.value); if (!p) return;
     if (c.checked && p.para !== name) { p.para = name; n++; } else if (!c.checked && p.para === name) { p.para = ""; n++; } });
