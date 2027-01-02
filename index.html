@@ -685,6 +685,32 @@ function go(v, pid, noPush) {
   if (_restoreScroll) { _restoreScroll = false; window.scrollTo({ top: _pScroll }); }
   else window.scrollTo({ top: 0, behavior: "smooth" });
 }
+function parasOf(v) { return (DB.paras && DB.paras[v]) || []; }
+function villageLabel(p) { return p.village ? (p.para ? p.village + " (" + p.para + ")" : p.village) : "—"; }
+let _openParaVillage = "";
+function toggleParaPanel(v) { _openParaVillage = _openParaVillage === v ? "" : v; render(); }
+function addPara(v) { const inp = document.getElementById("newPara_" + v); const name = inp.value.trim(); if (!name) return toast("পাড়ার নাম লিখুন");
+  DB.paras = DB.paras || {}; DB.paras[v] = DB.paras[v] || [];
+  if (DB.paras[v].includes(name)) return toast("এই পাড়া আগেই আছে");
+  DB.paras[v].push(name); audit("পাড়া যোগ", v + " — " + name); save(); toast("পাড়া যোগ হয়েছে: " + name); render(); }
+function deletePara(v, name) { if (!confirm(name + " পাড়া মুছবেন? ওই পাড়ার রোগীদের পাড়া খালি হয়ে যাবে, হিসাব থাকবে।")) return;
+  DB.paras[v] = parasOf(v).filter(x => x !== name);
+  DB.patients.forEach(p => { if (p.village === v && p.para === name) p.para = ""; });
+  audit("পাড়া ডিলিট", v + " — " + name); save(); toast("পাড়া মুছে ফেলা হয়েছে"); render(); }
+function moveToPara(v, name) {
+  const list = DB.patients.filter(p => p.village === v);
+  openModal(`<h2 class="font-headline text-headline-md mb-2">রোগী মুভ করুন — ${esc(v)}${name ? " (" + esc(name) + ")" : ""}</h2>
+  <p class="text-body-md text-light-on-surface-variant mb-3">যাদের এই পাড়ায় রাখতে চান টিক দিন।</p>
+  <div class="max-h-64 overflow-y-auto border border-light-outline-variant rounded-md divide-y divide-light-outline-variant mb-3">
+  ${list.map(p => `<label class="flex items-center gap-2 px-3 py-2 cursor-pointer"><input type="checkbox" class="moveParaSel" value="${p.id}" ${p.para === name ? "checked" : ""}> <b>${esc(p.name)}</b> <span class="text-light-on-surface-variant">${esc(p.father || "")}${p.para && p.para !== name ? " · এখন: " + esc(p.para) : ""}</span></label>`).join("") || '<p class="p-3">এই গ্রামে রোগী নেই</p>'}
+  </div>
+  <div class="flex gap-gutter-sm"><button type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg" onclick="confirmMovePara('${esc(v)}','${esc(name)}')">সংরক্ষণ করুন</button>
+  <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="closeModal()">বাতিল</button></div>`);
+}
+function confirmMovePara(v, name) { let n = 0;
+  document.querySelectorAll(".moveParaSel").forEach(c => { const p = DB.patients.find(x => x.id === c.value); if (!p) return;
+    if (c.checked && p.para !== name) { p.para = name; n++; } else if (!c.checked && p.para === name) { p.para = ""; n++; } });
+  audit("পাড়ায় মুভ", v + " (" + name + ") — " + n + " জন"); save(); closeModal(); toast("পাড়া আপডেট হয়েছে"); render(); }
 function closeProfile() { _profileOpen = false; _restoreScroll = true; go("patients"); }
 function cardForPatient(pid) { _cardSelSet = new Set([pid]); go("cards"); }
 
@@ -912,7 +938,7 @@ function dueTable(list) {
               <div class="font-title text-body-md font-bold text-light-on-surface">${esc(p.name)}</div>
               ${p.father ? `<div class="font-body text-label-sm text-light-on-surface-variant">${esc(p.father)}</div>` : ""}
             </td>
-            <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">${esc(p.village || "—")}</td>
+            <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">${esc(villageLabel(p))}</td>
             <td class="px-gutter-md py-gutter-sm text-right font-title text-title-md font-bold text-light-error tabular-nums whitespace-nowrap">${tk(d)}</td>
           </tr>`).join("")}
       </tbody>
@@ -980,6 +1006,7 @@ function dashSearch(q) {
 
 /* ---------- Patients ---------- */
 let _pVillageFilter = "";
+let _pParaFilter = "";
 let _pShowCount = 100;
 let _dashDueCount = 20;
 function vPatients(el) {
@@ -1001,9 +1028,13 @@ function vPatients(el) {
         <span class="material-symbols-outlined text-light-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 text-title-md" aria-hidden="true">search</span>
         <input id="q" type="text" placeholder="নাম / বাংলা নাম / পিতার নাম / গ্রাম / মোবাইল / ID — প্রথম অক্ষর লিখলেই তালিকা আসবে" oninput="_pShowCount=100;listPatients()" class="w-full pl-10 pr-gutter-md py-gutter-sm rounded-md border border-light-outline-variant bg-light-surface font-body text-body-md focus:border-light-primary focus:ring-light-primary">
       </div>
-      <select id="vFilter" onchange="_pVillageFilter=this.value;_pShowCount=100;listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
+      <select id="vFilter" onchange="_pVillageFilter=this.value;_pParaFilter='';_pShowCount=100;render()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md focus:border-light-primary focus:ring-light-primary">
         <option value="">সব গ্রাম</option>
         ${DB.villages.map(v => `<option ${v === _pVillageFilter ? "selected" : ""}>${esc(v)}</option>`).join("")}
+      </select>
+      <select id="paraFilter" onchange="_pParaFilter=this.value;_pShowCount=100;listPatients()" class="rounded-md border border-light-outline-variant bg-light-surface px-gutter-md py-gutter-sm font-body text-body-md" style="display:${parasOf(_pVillageFilter).length ? "block" : "none"}">
+        <option value="">সব পাড়া</option>
+        ${parasOf(_pVillageFilter).map(pa => `<option ${pa === _pParaFilter ? "selected" : ""}>${esc(pa)}</option>`).join("")}
       </select>
       <label class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-low border border-light-outline-variant cursor-pointer font-label text-label-lg text-light-on-surface shrink-0">
         <input type="checkbox" id="onlyDue" onchange="_pShowCount=100;listPatients()" class="rounded text-light-primary focus:ring-light-primary">
@@ -1022,13 +1053,13 @@ function listPatients() {
   const od = document.getElementById("onlyDue").checked;
   let list = sortPatientsAlpha(DB.patients
     .map(p => ({ p, d: patientDue(p) }))
-    .filter(({ p, d }) => (!v || p.village === v) && (!od || d > 0) && matchesPatient(p, q)), q);
+    .filter(({ p, d }) => (!v || p.village === v) && (!_pParaFilter || p.para === _pParaFilter) && (!od || d > 0) && matchesPatient(p, q)), q);
 
   const totalList = list.length;
   const pc = document.getElementById("pCountLine");
-  if (pc) { const base = DB.patients.filter(x => (!v || x.village === v) && (!od || patientDue(x) > 0));
-    pc.textContent = od ? ((v ? v + " গ্রামে " : "মোট ") + "বকেয়া রোগী: " + bn(base.length) + " জন")
-      : (v ? (v + " গ্রামে নিবন্ধিত রোগী: " + bn(base.length) + " জন") : ("মোট নিবন্ধিত রোগী: " + bn(base.length) + " জন")); }
+  if (pc) { const base = DB.patients.filter(x => (!v || x.village === v) && (!_pParaFilter || x.para === _pParaFilter) && (!od || patientDue(x) > 0));
+    const where = v ? (v + (_pParaFilter ? " (" + _pParaFilter + ")" : "") + " গ্রামে ") : "মোট ";
+    pc.textContent = where + (od ? "বকেয়া রোগী: " : "নিবন্ধিত রোগী: ") + bn(base.length) + " জন"; }
   list = list.slice(0, _pShowCount);
   document.getElementById("pList").innerHTML = list.length ? `
     <div class="w-full overflow-x-auto rounded-md border border-light-outline-variant">
@@ -1053,7 +1084,7 @@ function listPatients() {
                 ${p.bnName && p.bnName !== p.name ? `<div class="font-body text-label-sm text-light-on-surface-variant">${esc(p.bnName)}</div>` : ""}
                 ${p.father ? `<div class="font-body text-label-sm text-light-on-surface-variant">${esc(p.father)}</div>` : ""}
               </td>
-              <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">${esc(p.village || "—")}</td>
+              <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant">${esc(villageLabel(p))}</td>
               <td class="px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface-variant tabular-nums">${bn(p.mobile || "—")}</td>
               <td class="px-gutter-md py-gutter-sm text-right whitespace-nowrap">
                 <span class="font-title text-title-md font-bold tabular-nums ${d > 0 ? 'text-light-error' : 'text-success'}">${tk(d)}</span>
@@ -1096,13 +1127,22 @@ function patientForm(id) {
       <div><label class="block font-label text-label-lg text-light-on-surface mb-1">কার্ডের জন্য পিতার বাংলা নাম</label><input id="f_bnFather" value="${esc(p.bnFather || "")}" placeholder="যেমন: পিতা: নেদা বিশ্বাস" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
       <div>
         <label class="block font-label text-label-lg text-light-on-surface mb-1">গ্রাম / এলাকা</label>
-        <select id="f_villageSel" onchange="document.getElementById('f_villageNew').style.display=this.value==='__new__'?'block':'none'" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
+        <select id="f_villageSel" onchange="document.getElementById('f_villageNew').style.display=this.value==='__new__'?'block':'none';refreshParaOptions(this.value)" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
           <option value="">— গ্রাম সিলেক্ট করুন —</option>
           ${DB.villages.map(v => `<option value="${esc(v)}" ${p.village === v ? "selected" : ""}>${esc(v)}</option>`).join("")}
           ${p.village && !DB.villages.includes(p.village) ? `<option value="${esc(p.village)}" selected>${esc(p.village)}</option>` : ""}
           <option value="__new__">+ নতুন গ্রাম যোগ করুন</option>
         </select>
         <input id="f_villageNew" placeholder="নতুন গ্রামের নাম লিখুন" style="display:none" class="w-full mt-2 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
+      </div>
+      <div><label class="block font-label text-label-lg text-light-on-surface mb-1">পাড়া (যদি থাকে)</label>
+        <select id="f_paraSel" onchange="document.getElementById('f_paraNew').style.display=this.value==='__new__'?'block':'none'" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
+          <option value="">— পাড়া নেই / জানা নেই —</option>
+          ${parasOf(p.village).map(pa => `<option value="${esc(pa)}" ${p.para === pa ? "selected" : ""}>${esc(pa)}</option>`).join("")}
+          ${p.para && !parasOf(p.village).includes(p.para) ? `<option value="${esc(p.para)}" selected>${esc(p.para)}</option>` : ""}
+          <option value="__new__">+ নতুন পাড়া যোগ করুন</option>
+        </select>
+        <input id="f_paraNew" placeholder="নতুন পাড়ার নাম লিখুন" style="display:none" class="w-full mt-2 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
       </div>
       <div><label class="block font-label text-label-lg text-light-on-surface mb-1">ঠিকানা</label><input id="f_address" value="${esc(p.address)}" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
       <div><label class="block font-label text-label-lg text-light-on-surface mb-1">মোবাইল নম্বর</label><input id="f_mobile" inputmode="tel" value="${esc(p.mobile)}" class="w-full rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"></div>
@@ -1115,6 +1155,13 @@ function patientForm(id) {
     </div>`);
 }
 
+function refreshParaOptions(village) {
+  const sel = document.getElementById("f_paraSel"); if (!sel) return;
+  sel.innerHTML = '<option value="">— পাড়া নেই / জানা নেই —</option>' +
+    parasOf(village).map(pa => `<option value="${esc(pa)}">${esc(pa)}</option>`).join("") +
+    '<option value="__new__">+ নতুন পাড়া যোগ করুন</option>';
+  document.getElementById("f_paraNew").style.display = "none";
+}
 function savePatient(id) {
   const name = document.getElementById("f_name").value.trim();
   if (!name) return toast("রোগীর নাম লিখুন");
@@ -1126,6 +1173,7 @@ function savePatient(id) {
     bnName: document.getElementById("f_bnName").value.trim(),
     bnFather: document.getElementById("f_bnFather").value.trim(),
     village,
+    para: (document.getElementById("f_paraSel").value === "__new__" ? document.getElementById("f_paraNew").value.trim() : document.getElementById("f_paraSel").value),
     address: document.getElementById("f_address").value.trim(),
     mobile: document.getElementById("f_mobile").value.trim(),
     note: document.getElementById("f_note").value.trim()
@@ -1142,6 +1190,7 @@ function savePatient(id) {
     audit("রোগীর তথ্য সম্পাদনা", name);
   }
   if (data.village && !DB.villages.includes(data.village)) DB.villages.push(data.village);
+  if (data.village && data.para) { DB.paras = DB.paras || {}; DB.paras[data.village] = DB.paras[data.village] || []; if (!DB.paras[data.village].includes(data.para)) DB.paras[data.village].push(data.para); }
   save();
   closeModal();
   toast("সংরক্ষিত হয়েছে");
@@ -1200,7 +1249,7 @@ function vPatient(el) {
         <div>
           <h2 class="font-headline text-headline-lg text-light-on-surface">${esc(p.name)}</h2>
           <p class="font-body text-body-md text-light-on-surface-variant">
-            ${esc(p.father || "—")} · গ্রাম: ${esc(p.village || "—")} · মোবাইল: ${bn(p.mobile || "—")} · <span class="font-mono text-mono-sm">${p.id}</span>
+            ${esc(p.father || "—")} · গ্রাম: ${esc(villageLabel(p))} · মোবাইল: ${bn(p.mobile || "—")} · <span class="font-mono text-mono-sm">${p.id}</span>
           </p>
           ${p.sourceFile ? `<p class="font-body text-label-sm text-light-on-surface-variant">মূল ফাইল: ${esc(decodePath(p.sourceFile))}${p.fileBalance != null && p.fileBalance !== due ? ` · <span class="inline-flex px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container">ফাইলের নামে ${tk(p.fileBalance)} — যাচাই প্রয়োজন</span>` : ""}</p>` : ""}
         </div>
@@ -1394,7 +1443,7 @@ function msgText(p, kind) {
   const tpl = kind === "halkhata"
     ? (DB.msgHalkhata || "আসসালামু আলাইকুম,\nজনাব {নাম} (পিতা: {পিতা}), {গ্রাম}\nশুভ হালখাতা উপলক্ষে আপনাকে আমন্ত্রণ জানাচ্ছি। আগামী {তারিখ} তারিখে হালখাতা অনুষ্ঠিত হবে।\nআপনার বর্তমান বকেয়া: {বকেয়া} টাকা।\nঅনুগ্রহ করে হালখাতার দিনে উপস্থিত হয়ে হিসাব পরিশোধ করবেন।\n— {ডাক্তার}, {ক্লিনিক}, {ঠিকানা}")
     : (DB.msgGeneral || "আসসালামু আলাইকুম,\nজনাব {নাম} (পিতা: {পিতা}), {গ্রাম}\n{ক্লিনিক}-এ আপনার বর্তমান বকেয়া: {বকেয়া} টাকা।\nঅনুগ্রহ করে সুবিধামতো সময়ে পরিশোধ করবেন।\n— {ডাক্তার}, {ক্লিনিক}, {ঠিকানা}");
-  return tpl.replaceAll("{নাম}", name).replaceAll("{পিতা}", father).replaceAll("{গ্রাম}", p.village || "")
+  return tpl.replaceAll("{নাম}", name).replaceAll("{পিতা}", father).replaceAll("{গ্রাম}", villageLabel(p) === "—" ? "" : villageLabel(p))
     .replaceAll("{বকেয়া}", bn(due)).replaceAll("{তারিখ}", sess ? fmtDate(sess.date) : "")
     .replaceAll("{ডাক্তার}", DB.clinic.doctor || "").replaceAll("{ক্লিনিক}", DB.clinic.name || "").replaceAll("{ঠিকানা}", DB.clinic.address || "");
 }
@@ -1558,7 +1607,8 @@ function vCards(el) {
     </div>
     <div class="flex flex-col sm:flex-row gap-gutter-sm">
       <input id="cardQ" placeholder="নাম দিয়ে খুঁজুন" oninput="cardList()" class="flex-1 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">
-      <select id="cardVillage" onchange="_cardVillageFilter=this.value;cardList()" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><option value="">সব গ্রাম</option>${DB.villages.map(v => `<option ${v===_cardVillageFilter?"selected":""}>${esc(v)}</option>`).join("")}</select>
+      <select id="cardVillage" onchange="_cardVillageFilter=this.value;_cardParaFilter='';render()" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><option value="">সব গ্রাম</option>${DB.villages.map(v => `<option ${v===_cardVillageFilter?"selected":""}>${esc(v)}</option>`).join("")}</select>
+      <select id="cardPara" onchange="_cardParaFilter=this.value;cardList()" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm" style="display:${parasOf(_cardVillageFilter).length ? "block" : "none"}"><option value="">সব পাড়া</option>${parasOf(_cardVillageFilter).map(pa => `<option ${pa === _cardParaFilter ? "selected" : ""}>${esc(pa)}</option>`).join("")}</select>
       <button type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" id="selectAllBtn" onclick="toggleSelectAllCards()">সবাইকে সিলেক্ট</button>
     </div>
     <div class="flex flex-wrap items-center gap-gutter-sm">
@@ -1581,14 +1631,15 @@ function vCards(el) {
 }
 let _cardSelSet = new Set();
 let _cardVillageFilter = "";
+let _cardParaFilter = "";
 function cardList() {
   const q = (document.getElementById("cardQ").value || "").toLowerCase(), v = document.getElementById("cardVillage").value, od = document.getElementById("cardOnlyDue").checked;
   const minDue = parseFloat(document.getElementById("cardMinDue")?.value) || 0;
   const bnOn = document.getElementById("cardBnToggle")?.checked;
-  const list = DB.patients.map(p => ({ p, d: patientDue(p) })).filter(({ p, d }) => (!od || d > 0) && d >= minDue && (!v || p.village === v) && (!q || (p.name + " " + (p.bnName || "") + " " + (p.bnFather || "")).toLowerCase().includes(q))).sort((a, b) => bnOn ? ((a.p.bnName ? 1 : 0) - (b.p.bnName ? 1 : 0)) || (b.d - a.d) : (b.d - a.d));
+  const list = DB.patients.map(p => ({ p, d: patientDue(p) })).filter(({ p, d }) => (!od || d > 0) && d >= minDue && (!v || p.village === v) && (!_cardParaFilter || p.para === _cardParaFilter) && (!q || (p.name + " " + (p.bnName || "") + " " + (p.bnFather || "")).toLowerCase().includes(q))).sort((a, b) => bnOn ? ((a.p.bnName ? 1 : 0) - (b.p.bnName ? 1 : 0)) || (b.d - a.d) : (b.d - a.d));
   document.getElementById("cardPick").innerHTML = list.length ? list.map(({ p, d }, idx) => `
     <label class="flex items-center justify-between px-gutter-md py-gutter-sm hover:bg-light-surface-container-low cursor-pointer">
-      <span class="flex flex-wrap items-center gap-gutter-sm"><span class="font-bold text-light-primary tabular-nums">${bn(idx + 1)}.</span><input type="checkbox" class="cardSel rounded text-light-primary" ${_cardSelSet.has(p.id) ? "checked" : ""} onchange="toggleCardSel('${p.id}', this.checked)" value="${p.id}"> <b>${esc(p.name)}</b> · <span class="text-light-on-surface-variant">${esc(p.village || "")}</span>
+      <span class="flex flex-wrap items-center gap-gutter-sm"><span class="font-bold text-light-primary tabular-nums">${bn(idx + 1)}.</span><input type="checkbox" class="cardSel rounded text-light-primary" ${_cardSelSet.has(p.id) ? "checked" : ""} onchange="toggleCardSel('${p.id}', this.checked)" value="${p.id}"> <b>${esc(p.name)}</b> · <span class="text-light-on-surface-variant">${esc(villageLabel(p))}</span>
       ${bnOn ? `<span class="flex flex-wrap items-center gap-1 text-body-md text-light-on-surface-variant">মূল নাম: <b>${esc(p.name)}</b>${p.father ? " · " + esc(p.father) : ""} →</span>
       <input id="bnName_${p.id}" placeholder="কার্ডে বাংলা নাম" value="${esc(p.bnName || "")}" onchange="setBnName('${p.id}','bnName',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
       <input id="bnFather_${p.id}" placeholder="পিতার বাংলা নাম" value="${esc(p.bnFather || "")}" onchange="setBnName('${p.id}','bnFather',this.value)" onclick="event.stopPropagation()" class="w-36 rounded-md border border-light-outline-variant px-2 py-1 text-body-md">
@@ -2013,7 +2064,7 @@ function makeCards() {
   lastCardLayout = document.getElementById("cardLayout").value;
   lastMadeCards = ids.map(id => {
     const p = DB.patients.find(x => x.id === id);
-    const snap = { patientId: p.id, name: p.bnName || p.name, father: p.bnFather || p.father, address: p.address, village: p.village, session: sess ? sess.name : "", date: sess ? sess.date : today(), due: (sess && sess.snapshot ? (sess.snapshot.patients.find(x => x.id === p.id)?.due ?? patientDue(p)) : patientDue(p)), generatedAt: new Date().toISOString() };
+    const snap = { patientId: p.id, name: p.bnName || p.name, father: p.bnFather || p.father, address: p.address, village: villageLabel(p), session: sess ? sess.name : "", date: sess ? sess.date : today(), due: (sess && sess.snapshot ? (sess.snapshot.patients.find(x => x.id === p.id)?.due ?? patientDue(p)) : patientDue(p)), generatedAt: new Date().toISOString() };
     DB.cards.unshift(snap); return snap;
   });
   audit("হালখাতা কার্ড তৈরি", bn(lastMadeCards.length) + "টি"); save();
@@ -2583,7 +2634,9 @@ function vSettings(el) {
   </div>
   <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
     <h3 class="font-headline text-headline-md">গ্রাম / এলাকা</h3>
-    <div class="flex flex-col gap-2">${DB.villages.map((v, i) => `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container-low border border-light-outline-variant"><span class="font-label text-label-lg">${esc(v)} <span class="text-light-on-surface-variant text-label-sm">(${bn(DB.patients.filter(p => p.village === v).length)} জন রোগী)</span></span><span class="flex gap-2 shrink-0"><button type="button" class="px-3 py-1 rounded-md bg-info-container text-on-info-container font-label text-label-sm" onclick="editVillage(${i})">✏️ এডিট</button><button type="button" class="px-3 py-1 rounded-md bg-light-error-container text-on-error-container font-label text-label-sm" onclick="deleteVillage(${i})">🗑️ ডিলিট</button></span></div>`).join("") || '<p class="text-body-md text-light-on-surface-variant">এখনো কোনো গ্রাম যোগ করা হয়নি।</p>'}</div>
+    <div class="flex flex-col gap-2">${DB.villages.map((v, i) => `<div class="rounded-md bg-light-surface-container-low border border-light-outline-variant"><div class="flex items-center justify-between gap-2 px-3 py-2"><span class="font-label text-label-lg">📁 ${esc(v)} <span class="text-light-on-surface-variant text-label-sm">(${bn(DB.patients.filter(p => p.village === v).length)} জন রোগী${parasOf(v).length ? " · " + bn(parasOf(v).length) + "টি পাড়া" : ""})</span></span><span class="flex gap-2 shrink-0"><button type="button" class="px-3 py-1 rounded-md bg-warning-container text-on-warning-container font-label text-label-sm" onclick="toggleParaPanel('${esc(v)}')">${_openParaVillage === v ? "পাড়া বন্ধ করুন" : "পাড়া দেখুন"}</button><button type="button" class="px-3 py-1 rounded-md bg-info-container text-on-info-container font-label text-label-sm" onclick="editVillage(${i})">✏️ এডিট</button><button type="button" class="px-3 py-1 rounded-md bg-light-error-container text-on-error-container font-label text-label-sm" onclick="deleteVillage(${i})">🗑️ ডিলিট</button></span></div>
+    ${_openParaVillage === v ? `<div class="px-3 pb-3 flex flex-col gap-2">${parasOf(v).map(pa => `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface border border-light-outline-variant"><span class="font-label text-label-lg">${esc(pa)} <span class="text-light-on-surface-variant text-label-sm">(${bn(DB.patients.filter(p => p.village === v && p.para === pa).length)} জন)</span></span><span class="flex gap-2 shrink-0"><button type="button" class="px-3 py-1 rounded-md bg-success-container text-on-success-container font-label text-label-sm" onclick="moveToPara('${esc(v)}','${esc(pa)}')">রোগী মুভ করুন</button><button type="button" class="px-3 py-1 rounded-md bg-light-error-container text-on-error-container font-label text-label-sm" onclick="deletePara('${esc(v)}','${esc(pa)}')">🗑️</button></span></div>`).join("") || '<p class="text-body-md text-light-on-surface-variant">এখনো কোনো পাড়া যোগ করা হয়নি।</p>'}
+    <div class="flex gap-gutter-sm"><input id="newPara_${esc(v)}" placeholder="নতুন পাড়ার নাম (যেমন: উত্তর পাড়া)" class="flex-1 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><button type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg" onclick="addPara('${esc(v)}')">পাড়া যোগ করুন</button></div></div>` : ""}</div>`).join("") || '<p class="text-body-md text-light-on-surface-variant">এখনো কোনো গ্রাম যোগ করা হয়নি।</p>'}</div>
     <div class="flex gap-gutter-sm mt-2"><input id="newVillage" placeholder="নতুন গ্রামের নাম" class="flex-1 rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><button type="button" class="px-gutter-lg py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg" onclick="addVillage()">যোগ করুন</button></div>
   </div>
   <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm">
@@ -2668,6 +2721,7 @@ function saveVillageEdit() {
   if (!nv) return toast("গ্রামের নাম খালি রাখা যাবে না");
   if (nv !== old && DB.villages.includes(nv)) return toast("এই নামের গ্রাম আগেই আছে");
   DB.villages[_vilIdx] = nv;
+  if (DB.paras && DB.paras[old]) { DB.paras[nv] = DB.paras[old]; delete DB.paras[old]; }
   let n = 0; DB.patients.forEach(p => { if (p.village === old) { p.village = nv; n++; } });
   audit("গ্রাম এডিট", old + " → " + nv + " (" + n + " জন রোগী)"); save(); closeModal(); toast("গ্রামের নাম বদলে হয়েছে: " + nv); render();
 }
@@ -2690,7 +2744,8 @@ function confirmDeleteVillage() {
   const v = DB.villages[_vilIdx]; if (v == null) return closeModal();
   const sel = document.getElementById("vil_del_target");
   const target = sel ? sel.value : "__keep__";
-  let n = 0; DB.patients.forEach(p => { if (p.village === v) { p.village = target === "__keep__" ? "" : target; n++; } });
+  let n = 0; DB.patients.forEach(p => { if (p.village === v) { p.village = target === "__keep__" ? "" : target; p.para = ""; n++; } });
+  if (DB.paras) delete DB.paras[v];
   DB.villages.splice(_vilIdx, 1);
   audit("গ্রাম ডিলিট", v + (n ? " (" + n + " জন রোগী " + (target === "__keep__" ? "গ্রাম খালি" : "→ " + target) + ")" : ""));
   save(); closeModal(); toast("গ্রাম ডিলিট হয়েছে: " + v); render();
