@@ -576,7 +576,7 @@ DB.driveClientId = DB.driveClientId || "";
 DB.driveAutoBackup = !!DB.driveAutoBackup;
 DB.driveFileId = DB.driveFileId || "";
 
-let currentView = "dashboard", currentPatient = null, unlocked = !(DB.pin || DB.pinHash);
+let currentView = "dashboard", currentPatient = null, _profileOpen = false, _pScroll = 0, _restoreScroll = false, unlocked = !(DB.pin || DB.pinHash);
 let _autoBackupTimer = null, _savingBackup = false, _resetting = false;
 
 let _otherTabChanged = false;
@@ -676,12 +676,17 @@ function renderNav() {
 }
 
 function go(v, pid, noPush) {
+  if (v === "patients" && !pid && _profileOpen && currentPatient) v = "patient";
+  if (currentView === "patients" && v === "patient") _pScroll = window.scrollY || 0;
+  if (v === "patient" && pid) { currentPatient = pid; _profileOpen = true; }
   currentView = v;
-  if (pid) currentPatient = pid;
   if (!noPush) { try { history.pushState({ v, pid: pid || null }, ""); } catch (e) {} }
   render();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (_restoreScroll) { _restoreScroll = false; window.scrollTo({ top: _pScroll }); }
+  else window.scrollTo({ top: 0, behavior: "smooth" });
 }
+function closeProfile() { _profileOpen = false; _restoreScroll = true; go("patients"); }
+function cardForPatient(pid) { _cardSelSet = new Set([pid]); go("cards"); }
 
 addEventListener("popstate", e => { const s = e.state; if (s && s.v) go(s.v, s.pid, true); });
 function render() {
@@ -1021,7 +1026,9 @@ function listPatients() {
 
   const totalList = list.length;
   const pc = document.getElementById("pCountLine");
-  if (pc) pc.textContent = v ? (v + " গ্রামে নিবন্ধিত রোগী: " + bn(DB.patients.filter(x => x.village === v).length) + " জন") : ("মোট নিবন্ধিত রোগী: " + bn(DB.patients.length) + " জন");
+  if (pc) { const base = DB.patients.filter(x => (!v || x.village === v) && (!od || patientDue(x) > 0));
+    pc.textContent = od ? ((v ? v + " গ্রামে " : "মোট ") + "বকেয়া রোগী: " + bn(base.length) + " জন")
+      : (v ? (v + " গ্রামে নিবন্ধিত রোগী: " + bn(base.length) + " জন") : ("মোট নিবন্ধিত রোগী: " + bn(base.length) + " জন")); }
   list = list.slice(0, _pShowCount);
   document.getElementById("pList").innerHTML = list.length ? `
     <div class="w-full overflow-x-auto rounded-md border border-light-outline-variant">
@@ -1187,7 +1194,7 @@ function vPatient(el) {
   <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
     <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
       <div class="flex items-center gap-gutter-sm">
-        <button type="button" class="noprint inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-high" onclick="go('patients')">
+        <button type="button" class="noprint inline-flex items-center gap-1 px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-high" onclick="closeProfile()">
           <span class="material-symbols-outlined text-title-md">arrow_back</span> তালিকা
         </button>
         <div>
@@ -1225,7 +1232,7 @@ function vPatient(el) {
     <div class="noprint flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
       <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container" onclick="entryForm('${p.id}','bill')"><span class="material-symbols-outlined text-title-md">add_circle</span> নতুন বিল / ওষুধ</button>
       <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg hover:opacity-90" onclick="entryForm('${p.id}','payment')"><span class="material-symbols-outlined text-title-md">payments</span> টাকা জমা নিন</button>
-      <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-warning-container text-on-warning-container font-label text-label-lg" onclick="go('cards')"><span class="material-symbols-outlined text-title-md">mail</span> হালখাতা কার্ড</button>
+      <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-warning-container text-on-warning-container font-label text-label-lg" onclick="cardForPatient('${p.id}')"><span class="material-symbols-outlined text-title-md">mail</span> হালখাতা কার্ড</button>
       <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg" onclick="exportPatientCSV('${p.id}')"><span class="material-symbols-outlined text-title-md">download</span> Excel (CSV)</button>
     </div>
   </div>
@@ -1545,7 +1552,7 @@ function vCards(el) {
     <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm items-center">
       <select id="cardSess" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm">${DB.sessions.length ? DB.sessions.map(s => `<option value="${s.id}">${esc(s.name)} (${fmtDate(s.date)})</option>`).join("") : '<option value="">কোনো সেশন নেই — আগে সেশন তৈরি করুন</option>'}</select>
       <select id="cardTpl" onchange="cardTplChanged(this.value)" class="rounded-md border border-light-outline-variant px-gutter-md py-gutter-sm"><option value="" ${lastCardTpl===""?"selected":""}>সোনালি ডিজাইন</option><option value="blue" ${lastCardTpl==="blue"?"selected":""}>নীল ডিজাইন</option><option value="green" ${lastCardTpl==="green"?"selected":""}>সবুজ ডিজাইন</option><option value="bw" ${lastCardTpl==="bw"?"selected":""}>সাদা-কালো (B/W)</option><option value="bw3" ${lastCardTpl==="bw3"?"selected":""}>সাদা-কালো ভার্সন ১</option><option value="bw2" ${lastCardTpl==="bw2"?"selected":""}>সাদা-কালো ভার্সন ২</option></select>
-      <label class="inline-flex items-center gap-2 font-label text-label-lg"><input type="checkbox" id="cardOnlyDue" checked class="rounded text-light-primary"> শুধু বকেয়া রোগী</label>
+      <label class="inline-flex items-center gap-2 font-label text-label-lg"><input type="checkbox" id="cardOnlyDue" checked onchange="cardList()" class="rounded text-light-primary"> শুধু বকেয়া রোগী</label>
       <label class="inline-flex items-center gap-2 font-label text-label-lg"><input type="checkbox" id="cardBnToggle" onchange="cardList()" class="rounded text-light-primary"> কার্ডে বাংলা নাম লিখুন</label>
       <label class="flex flex-col gap-1 font-label text-label-lg">ন্যূনতম বকেয়া (টাকা)<input type="number" id="cardMinDue" min="0" placeholder="যেমন ১০০" oninput="cardList()" class="w-36 rounded-md border border-light-outline-variant px-gutter-sm py-gutter-xs"></label>
     </div>
